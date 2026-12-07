@@ -9,10 +9,14 @@ Checks:
 - level 1 headings outside code fences are exactly the title, Highlights and
   the nine category sections
 - no line outside code fences has an odd number of backticks
-- the release body, with PR links shortened to #N, fits GitHub's limit
+- the release body, with PR links shortened to #N and REVIEW comments
+  removed, fits GitHub's limit
+- with --final: no `<!-- REVIEW: ... -->` comments and no AI-generated
+  Highlights banner remain
 
 Usage:
     python3 scripts/check_notes.py 2.16.0
+    python3 scripts/check_notes.py 2.16.0 --final
 """
 
 import argparse
@@ -29,6 +33,7 @@ PUBLISHED = {"bc breaking", "deprecation", "new features", "improvements", "bug 
 NOT_PUBLISHED = {"not user facing"}
 PR = re.compile(r"#(\d+)")
 FULL_LINK = re.compile(r"\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)")
+REVIEW = re.compile(r"[ \t]*<!-- REVIEW:.*?-->\n?", re.S)
 GITHUB_RELEASE_LIMIT = 125_000
 EXPECTED_H1 = 11
 
@@ -46,6 +51,7 @@ def lines_outside_fences(text: str):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("version")
+    parser.add_argument("--final", action="store_true", help="also require no REVIEW comments or AI banner")
     args = parser.parse_args()
     version_dir = Path(args.version)
     final_path = version_dir / "final.md"
@@ -86,10 +92,16 @@ def main() -> int:
     if odd:
         failures.append(f"{len(odd)} lines with unbalanced backticks:\n  " + "\n  ".join(odd[:20]))
 
-    size = len(FULL_LINK.sub(r"#\1", final))
-    print(f"user-facing PRs: {len(published)}; in final.md: {len(final_prs)}; publish size: {size:,} characters")
+    reviews = REVIEW.findall(final)
+    size = len(REVIEW.sub("", FULL_LINK.sub(r"#\1", final)))
+    print(f"user-facing PRs: {len(published)}; in final.md: {len(final_prs)}; "
+          f"publish size: {size:,} characters (without {len(reviews)} REVIEW comments)")
     if size > GITHUB_RELEASE_LIMIT:
         failures.append(f"publish size {size:,} exceeds GitHub's {GITHUB_RELEASE_LIMIT:,}-character limit")
+    if args.final and reviews:
+        failures.append(f"{len(reviews)} REVIEW comments remain")
+    if args.final and "AI-generated proposal" in final:
+        failures.append("the AI-generated Highlights proposal is still in place")
 
     for f in failures:
         print(f"FAIL: {f}")
