@@ -65,11 +65,15 @@ unless something fails.
 | `PYTORCH` | a pytorch/pytorch checkout (ask if none is obvious) |
 
 ```bash
-git -C "$PYTORCH" fetch origin --tags \
-  "refs/heads/orig/release/X.Y:refs/remotes/origin/orig/release/X.Y" \
-  "refs/heads/release/X.Y:refs/remotes/origin/release/X.Y" \
-  "refs/heads/orig/release/X.(Y-1):refs/remotes/origin/orig/release/X.(Y-1)" \
-  "refs/heads/release/X.(Y-1):refs/remotes/origin/release/X.(Y-1)"
+# Fetch only these refs: --tags also pulls pytorch's moving ciflow/* and
+# viable/* tags, and one refused tag update makes the whole fetch exit 1.
+git -C "$PYTORCH" fetch --no-tags origin \
+  "+refs/heads/orig/release/X.Y:refs/remotes/origin/orig/release/X.Y" \
+  "+refs/heads/release/X.Y:refs/remotes/origin/release/X.Y" \
+  "+refs/heads/orig/release/X.(Y-1):refs/remotes/origin/orig/release/X.(Y-1)" \
+  "+refs/heads/release/X.(Y-1):refs/remotes/origin/release/X.(Y-1)" \
+  "+refs/tags/vX.(Y-1).0:refs/tags/vX.(Y-1).0" \
+  "+refs/tags/vX.Y.0-rc*:refs/tags/vX.Y.0-rc*"
 gh issue list --repo pytorch/pytorch --state all --search '"Release Tracker" in:title' --limit 10 --json number,title
 ```
 
