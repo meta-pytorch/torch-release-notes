@@ -22,9 +22,9 @@ web editor, and use the Markdown preview.
 ## Areas
 
 Suggested owners come from pytorch/pytorch's CODEOWNERS, matched against the
-files each area's PRs changed (or, where no CODEOWNERS rule applies, from who
-approved those PRs). The number after each handle is how many of the area's PRs
-they own.
+files each area's PRs changed; the number is how many of the area's PRs they
+own. Where CODEOWNERS covers less than half of an area's PRs, the people who
+approved the most of them are added, marked "approved".
 
 <owner table>
 
