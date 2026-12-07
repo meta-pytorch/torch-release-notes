@@ -1,0 +1,182 @@
+
+# Release notes worksheet: mps
+
+**This worksheet is an AI-generated draft.** An agent sorted every PR below
+and wrote the entries; it has not been reviewed by the area's owners yet. You
+know this area better than the draft does. Please:
+
+1. Check each entry is in the right section and says what users will see.
+   Fix wording freely; rewrite anything that is wrong.
+2. Resolve every `<!-- REVIEW: ... -->` comment, then delete it. Each one names
+   something the agent could not verify.
+3. Give BC-breaking changes and deprecations the most care: each needs what
+   changed, who is affected, how to migrate, and before/after code that was
+   actually run. See the [contribution guidelines](https://docs.google.com/document/d/14OmgGBr1w6gl1VO47GGGdwrIaUNr92DFhQbY_NEk8mQ/edit#heading=h.a9htwgvvec1m).
+4. Skim `### not user facing`: promote anything users will notice.
+5. Move PRs that belong to another area to `2.16.0/miscategorized.md`.
+6. When you are done, move this file from `todo/` to `done/` and open a pull
+   request. One approving review is enough to merge.
+
+Sections (keep all headings, even empty ones): bc breaking, deprecation, new
+features, improvements, bug fixes, performance, docs, devs, not user facing,
+security. Everything except "not user facing" is published.
+
+## mps
+### bc breaking
+- [MPS] Restrict threshold, silu, huber_loss and lerp to the dtypes CPU/CUDA support ([#201260](https://github.com/pytorch/pytorch/pull/201260))
+- Only accept bool masks in masked_scatter_ on MPS and meta ([#201375](https://github.com/pytorch/pytorch/pull/201375))
+### deprecation
+### new features
+### improvements
+- [MPS] Replace the storage resize blit with the byte-copy kernel ([#199689](https://github.com/pytorch/pytorch/pull/199689))
+- [MPS][Inductor] Compile `torch.sign` on integer tensors ([#200263](https://github.com/pytorch/pytorch/pull/200263))
+- [MPS] Commit the command buffer every N encoded kernels ([#200181](https://github.com/pytorch/pytorch/pull/200181))
+- [MPS] Add special_airy_ai ([#195264](https://github.com/pytorch/pytorch/pull/195264))
+- [MPS] Use histc and index_add_ atomic kernels for bincount ([#201045](https://github.com/pytorch/pytorch/pull/201045))
+- [MPS] Migrate std_mean to metal ([#201310](https://github.com/pytorch/pytorch/pull/201310))
+- [MPS] Migrate mse forward to metal ([#201351](https://github.com/pytorch/pytorch/pull/201351))
+- [BE][MPS] Rename LayerNorm.metal to Normalization.metal ([#201362](https://github.com/pytorch/pytorch/pull/201362))
+- [MPS] Migrate pixel shuffle/unshuffle to metal ([#201724](https://github.com/pytorch/pytorch/pull/201724))
+- [MPS] Replace MPSGraph max_pool2d forward with Metal kernels ([#201756](https://github.com/pytorch/pytorch/pull/201756))
+- [MPS] Migrate batch norm backward to Metal ([#201411](https://github.com/pytorch/pytorch/pull/201411))
+- [MPS] Migrate attention from mps graph to metal fully ([#201745](https://github.com/pytorch/pytorch/pull/201745))
+- [MPS] Add special_legendre_polynomial_p ([#195226](https://github.com/pytorch/pytorch/pull/195226))
+- [MPS] Speed up offset computation in unary_strided ([#201997](https://github.com/pytorch/pytorch/pull/201997))
+- [MPS] Migrate frac to Metal ([#201998](https://github.com/pytorch/pytorch/pull/201998))
+- [MPS] Migrate signbit to Metal ([#201999](https://github.com/pytorch/pytorch/pull/201999))
+- [MPS] Migrate logit to Metal ([#202000](https://github.com/pytorch/pytorch/pull/202000))
+- [MPS] Factor strided offset computation into a helper ([#202036](https://github.com/pytorch/pytorch/pull/202036))
+- [MPS] Migrate repeat to metal ([#202121](https://github.com/pytorch/pytorch/pull/202121))
+- [MPS] Use Metal 3.2 by default for bundled shaders ([#197529](https://github.com/pytorch/pytorch/pull/197529))
+- [MPS] Support non-divisible sizes in adaptive_avg_pool2d ([#201751](https://github.com/pytorch/pytorch/pull/201751))
+- [MPS] MPP SDPA prefill for any head dim ([#201765](https://github.com/pytorch/pytorch/pull/201765))
+- [MPS] Tile transposed ternary dispatch ([#202300](https://github.com/pytorch/pytorch/pull/202300))
+- [MPS] Skip the last dim's mod/div in ternary_offsets ([#202373](https://github.com/pytorch/pytorch/pull/202373))
+- [MPS] Migrate binary_cross_entropy forward from MPSGraph to Metal ([#201437](https://github.com/pytorch/pytorch/pull/201437))
+- [MPS] Migrate prelu backward to Metal ([#202301](https://github.com/pytorch/pytorch/pull/202301))
+- [MPS] Migrate mse_loss_backward to Metal ([#202302](https://github.com/pytorch/pytorch/pull/202302))
+- [MPS] Migrate smooth_l1_loss_backward to Metal ([#202311](https://github.com/pytorch/pytorch/pull/202311))
+- [MPS] Migrate huber_loss_backward to Metal ([#202312](https://github.com/pytorch/pytorch/pull/202312))
+- [MPS] Migrate smooth_l1_loss forward to Metal ([#202541](https://github.com/pytorch/pytorch/pull/202541))
+- [MPS] Migrate huber_loss forward to Metal ([#202542](https://github.com/pytorch/pytorch/pull/202542))
+- [MPS] Migrate dot and vdot to Metal kernels ([#202601](https://github.com/pytorch/pytorch/pull/202601))
+- [MPS] Use native fp8 MPP matmul for _scaled_mm_v2 on macOS 27 ([#202545](https://github.com/pytorch/pytorch/pull/202545))
+- [MPS] migrate addmv/mv to metal ([#202539](https://github.com/pytorch/pytorch/pull/202539))
+- [MPS] Migrate log_softmax_backward to Metal ([#202662](https://github.com/pytorch/pytorch/pull/202662))
+- [MPS] Migrate softmax_backward to Metal ([#202663](https://github.com/pytorch/pytorch/pull/202663))
+- [MPS] Migrate bce_backward to Metal ([#202630](https://github.com/pytorch/pytorch/pull/202630))
+- [MPS] Migrate unique to Metal ([#202742](https://github.com/pytorch/pytorch/pull/202742))
+- [MPS] Migrate isin to Metal ([#202930](https://github.com/pytorch/pytorch/pull/202930))
+- [MPS] Migrate addr to Metal ([#203015](https://github.com/pytorch/pytorch/pull/203015))
+- [MPS] Speed up broadcast binary ops ([#202744](https://github.com/pytorch/pytorch/pull/202744))
+- [MPS] Support linalg.cross on tensors requiring 64-bit indexing ([#203938](https://github.com/pytorch/pytorch/pull/203938))
+- [MPS] Migrate FFT c2c to Metal ([#203457](https://github.com/pytorch/pytorch/pull/203457))
+- [MPS] Move upsample nearest/bilinear forward onto the plane grid ([#205038](https://github.com/pytorch/pytorch/pull/205038))
+- [MPS] Migrate FFT r2c to Metal ([#203458](https://github.com/pytorch/pytorch/pull/203458))
+- [MPS] Migrate FFT c2r to Metal ([#203459](https://github.com/pytorch/pytorch/pull/203459))
+- [MPS] Shorten Bluestein transforms in FFT c2r ([#205399](https://github.com/pytorch/pytorch/pull/205399))
+- [MPS] Add float8_e8m0fnu and float4_e2m1fn_x2 as passthrough types ([#205690](https://github.com/pytorch/pytorch/pull/205690))
+- [MPS] Add MXFP8 and NVFP4 recipes to _scaled_mm_v2 ([#205758](https://github.com/pytorch/pytorch/pull/205758))
+- [MPS] Use MPP and a decode kernel for MXFP8 and NVFP4 _scaled_mm_v2 ([#205759](https://github.com/pytorch/pytorch/pull/205759))
+- [MPS] Move avg_pool2d_backward to Metal ([#202942](https://github.com/pytorch/pytorch/pull/202942))
+- [MPS][Inductor] Support float8_e4m3fn and float8_e8m0fnu ([#206056](https://github.com/pytorch/pytorch/pull/206056))
+- [MPS] Move avg_pool2d forward to Metal ([#202943](https://github.com/pytorch/pytorch/pull/202943))
+- [MPS] Pack outer axes into threadgroups for multi-dim kernel dispatch without group_size ([#206654](https://github.com/pytorch/pytorch/pull/206654))
+- [MPS] Share one Metal kernel between avg_pool2d and max_pool2d backward ([#206683](https://github.com/pytorch/pytorch/pull/206683))
+- [MPS] Speed up LU solves for short triangular tiles ([#206893](https://github.com/pytorch/pytorch/pull/206893))
+- [MPS][Inductor] Add `_print_FloatPow` to MetalExprPrinter ([#206922](https://github.com/pytorch/pytorch/pull/206922))
+- [MPS] Run reductions over non-adjacent dims on the fast kernels ([#206975](https://github.com/pytorch/pytorch/pull/206975))
+- [MPS] Use the small-dim outer layout for argmax/argmin over short dims ([#206979](https://github.com/pytorch/pytorch/pull/206979))
+- [MPS] Optimize SDPA for wide heads ([#206767](https://github.com/pytorch/pytorch/pull/206767))
+- [Inductor][MPS] Don't materialize the SDPA attention mask per head ([#207064](https://github.com/pytorch/pytorch/pull/207064))
+### bug fixes
+- [Inductor] Keep torch dtype on reduction accumulator CSE vars ([#199767](https://github.com/pytorch/pytorch/pull/199767))
+- [MPS] Fix GIL deadlock during asynchronous copy cleanup ([#200052](https://github.com/pytorch/pytorch/pull/200052))
+- [MPS] Attach the error handler to command buffers that MPSGraph commits ([#200398](https://github.com/pytorch/pytorch/pull/200398))
+- [MPS] Attach the error handler to command buffers that MPSGraph commits ([#200398](https://github.com/pytorch/pytorch/pull/200398))
+- [MPS] [Inductor] Compute in float32 after casting to fp16/bf16 ([#200559](https://github.com/pytorch/pytorch/pull/200559))
+- [MPS] Fix precision loss in complex sqrt ([#200736](https://github.com/pytorch/pytorch/pull/200736))
+- [MPS] Preserve signed zero in max/min-based ops ([#200929](https://github.com/pytorch/pytorch/pull/200929))
+- [MPS] Port complex asin/acos/asinh/acosh from FreeBSD catrig and move asinh/acosh to Metal ([#200902](https://github.com/pytorch/pytorch/pull/200902))
+- [MPS] Fix overflow in complex log and make `c10::metal::hypot` sign-agnostic ([#200900](https://github.com/pytorch/pytorch/pull/200900))
+- [MPSInductor] Guard fused atomic_add after reductions ([#201460](https://github.com/pytorch/pytorch/pull/201460))
+- [MPS] Raise on mixed-dtype linalg.cross instead of silently misreading the second operand ([#201631](https://github.com/pytorch/pytorch/pull/201631))
+- [MPSInductor] Fix expm1 and log1p precision near zero ([#201580](https://github.com/pytorch/pytorch/pull/201580))
+- [MPS] Fix avg_pool2d_backward for channels_last input with contiguous grad_output ([#201750](https://github.com/pytorch/pytorch/pull/201750))
+- [MPS][Inductor] Give each MetalKernel its own headers set ([#202232](https://github.com/pytorch/pytorch/pull/202232))
+- [MPS] Fix index computation for large tensors ([#202223](https://github.com/pytorch/pytorch/pull/202223))
+- [MPS] Fix cancellation in SiLU backward for positive inputs ([#202381](https://github.com/pytorch/pytorch/pull/202381))
+- [MPS] Propagate NaN in index_reduce amin/amax and fused Adam AMSGrad ([#202890](https://github.com/pytorch/pytorch/pull/202890))
+- [MPS] Fix expm1f argument reduction and use it in ELU ([#202897](https://github.com/pytorch/pytorch/pull/202897))
+- [MPS] Pass ELU params in float ([#202904](https://github.com/pytorch/pytorch/pull/202904))
+- [MPS] Add `device` arg to `torch.mps.Stream` ([#203622](https://github.com/pytorch/pytorch/pull/203622))
+- [MPS] Fix ctc_loss backward for targets with 512+ labels ([#203360](https://github.com/pytorch/pytorch/pull/203360))
+- [MPS] Skip the scan kernel for cumulative ops over a size-1 dim ([#202879](https://github.com/pytorch/pytorch/pull/202879))
+- [Metal][ops] Fix lerp NaN for infinite inputs (#111374) ([#193394](https://github.com/pytorch/pytorch/pull/193394))
+- [MPS] Fix nested compiled autocast behavior ([#202422](https://github.com/pytorch/pytorch/pull/202422))
+- [MPS] Fix conv2d and conv_transpose2d for batch sizes above 65535 ([#206032](https://github.com/pytorch/pytorch/pull/206032))
+- [MPS] Fix silently wrong depthwise conv2d output for large filters ([#206266](https://github.com/pytorch/pytorch/pull/206266))
+### performance
+### docs
+- [MPS] Generate documentation for `torch.mps.Stream` ([#203652](https://github.com/pytorch/pytorch/pull/203652))
+### devs
+### Untopiced
+- Respect the blocking parameter in torch.Event ([#189017](https://github.com/pytorch/pytorch/pull/189017))
+- [MPS] Fix remainder for large quotients and infinite divisors ([#200267](https://github.com/pytorch/pytorch/pull/200267))
+- [MPS] Bind tensor inputs as `device const` instead of `constant` ([#200648](https://github.com/pytorch/pytorch/pull/200648))
+- [MPS] Migrate hardtanh_backward to Metal ([#200791](https://github.com/pytorch/pytorch/pull/200791))
+- [MPS] Move threshold and prelu to Metal, fixing NaN propagation ([#200928](https://github.com/pytorch/pytorch/pull/200928))
+- [MPS] Add multi-stream support in `torch.mps.Event.record/wait` ([#194111](https://github.com/pytorch/pytorch/pull/194111))
+- [MPS] Fix complex log1p precision ([#201093](https://github.com/pytorch/pytorch/pull/201093))
+- [MPS] Use byte copy kernel for unaligned MPS-to-CPU copy offsets ([#189967](https://github.com/pytorch/pytorch/pull/189967))
+- [MPS] Migrate batch norm forward to Metal ([#201361](https://github.com/pytorch/pytorch/pull/201361))
+- [MPS] Add deterministic paths for various operators ([#197506](https://github.com/pytorch/pytorch/pull/197506))
+- [MPS] Fix upper-neighbor indices in interpolation kernels ([#202012](https://github.com/pytorch/pytorch/pull/202012))
+- [MPS] Add `linalg.eig` and `linalg.eigvals` support ([#201244](https://github.com/pytorch/pytorch/pull/201244))
+- [MPS] Migrate unique_consecutive to Metal ([#202743](https://github.com/pytorch/pytorch/pull/202743))
+- [MPS] Do not exclude Virtualized Metal devices ([#202928](https://github.com/pytorch/pytorch/pull/202928))
+- [MPS] Migrate weight_norm to Metal ([#202745](https://github.com/pytorch/pytorch/pull/202745))
+- [MPS] Avoid CPU fallback for small `eigh` inputs ([#203272](https://github.com/pytorch/pytorch/pull/203272))
+- [MPS] Support reductions over tensors requiring 64-bit indexing ([#203591](https://github.com/pytorch/pytorch/pull/203591))
+- [MPS] Migrate weight_norm_backward to Metal ([#202746](https://github.com/pytorch/pytorch/pull/202746))
+- [MPS] Raise instead of silently overflowing 32-bit indices in several ops ([#203937](https://github.com/pytorch/pytorch/pull/203937))
+- [MPS] Migrate layer_norm_backward to Metal ([#203392](https://github.com/pytorch/pytorch/pull/203392))
+- [safe_conv] MPS: migrate narrowing checks and preserve singleton strides (#201934) ([#201934](https://github.com/pytorch/pytorch/pull/201934))
+- [MPS] Migrate LSTM forward to Metal ([#203032](https://github.com/pytorch/pytorch/pull/203032))
+- [MPS] Migrate LSTM backward to Metal ([#203033](https://github.com/pytorch/pytorch/pull/203033))
+- [MPS] Fix `[layer|weight]_norm` backward slowdowns on narrow shapes ([#203984](https://github.com/pytorch/pytorch/pull/203984))
+- [CUDA] Keep Python headers first in storage sharing (#201935) ([#201935](https://github.com/pytorch/pytorch/pull/201935))
+- [MPS] Enable autocast for LSTM on MPS ([#204653](https://github.com/pytorch/pytorch/pull/204653))
+- [MPS] Reject complex bucketize/searchsorted inputs ([#191805](https://github.com/pytorch/pytorch/pull/191805))
+- [MPS] Implement `torch.mps.Stream.query` ([#204528](https://github.com/pytorch/pytorch/pull/204528))
+- [MPS] Move upsample bicubic, aa and linear1d forward onto the plane grid ([#205477](https://github.com/pytorch/pytorch/pull/205477))
+- [MPS] Add native segment_reduce forward pass  ([#197014](https://github.com/pytorch/pytorch/pull/197014))
+- [MPS] Raise NotImplementedError for bool matmul ops ([#205718](https://github.com/pytorch/pytorch/pull/205718))
+- [MPS] Fix conv weight grad for batch >= 2^16 ([#193577](https://github.com/pytorch/pytorch/pull/193577))
+- [MPS] Add _scaled_grouped_mm_v2 ([#206066](https://github.com/pytorch/pytorch/pull/206066))
+- [MPS] Add mps_large_alloc_threshold_mb allocator setting ([#188804](https://github.com/pytorch/pytorch/pull/188804))
+- [MPS] Use a thread per row for short strided softmax rows ([#206243](https://github.com/pytorch/pytorch/pull/206243))
+- [MPS] Force inlining of the fused Adam math helper ([#206239](https://github.com/pytorch/pytorch/pull/206239))
+- [MPS] Add torch.backends.mps.is_mpp_available() ([#206525](https://github.com/pytorch/pytorch/pull/206525))
+- [MPS] Raise error on dtype mismatch in `nn.functional.linear` ([#206515](https://github.com/pytorch/pytorch/pull/206515))
+- [MPS] Use MPP for NVFP4 2d x 2d _scaled_grouped_mm_v2 ([#206519](https://github.com/pytorch/pytorch/pull/206519))
+### not user facing
+- [BE][MPS] Remove duplicate view and indexing tests from test_mps.py ([#200576](https://github.com/pytorch/pytorch/pull/200576))
+- [BE][MPS] Remove test_mps.py tests already covered by OpInfo ([#200579](https://github.com/pytorch/pytorch/pull/200579))
+- [MPS] Run test_unary_ufuncs on MPS ([#200952](https://github.com/pytorch/pytorch/pull/200952))
+- [MPS] Run test_unary_ufuncs on MPS ([#200952](https://github.com/pytorch/pytorch/pull/200952))
+- [MPS] [BE] Remove dead code in SDPA ([#201743](https://github.com/pytorch/pytorch/pull/201743))
+- [MPS] Halve test_64bit_binops peak memory so it fits 24 GB Macs ([#201836](https://github.com/pytorch/pytorch/pull/201836))
+- [BE] [MPS] Fix unexpected success for test_large_max_pool2d_ch_last ([#201950](https://github.com/pytorch/pytorch/pull/201950))
+- [MPS] Break .grad reference cycles in TestMPS._linear_helper ([#201955](https://github.com/pytorch/pytorch/pull/201955))
+- [BE] Move LinearAlgebra related .mm and .metal to separate files ([#201557](https://github.com/pytorch/pytorch/pull/201557))
+- [MPS] Remove tests duplicated from other suites ([#202026](https://github.com/pytorch/pytorch/pull/202026))
+- [MPS] Run device-generic view/shape/pooling tests on MPS, drop test_mps copies ([#202027](https://github.com/pytorch/pytorch/pull/202027))
+- [MPS] Relax the fp16 tolerance for combinations backward in TestConsistency ([#202803](https://github.com/pytorch/pytorch/pull/202803))
+- [BE][MPS] Remove duplicate view ops tests ([#202894](https://github.com/pytorch/pytorch/pull/202894))
+- [BE] [MPS] Share Metal matmul kernels for dense and grouped MM ([#203060](https://github.com/pytorch/pytorch/pull/203060))
+- [MPS] Add dense Metal matmul kernels and metal_mm_out ([#203201](https://github.com/pytorch/pytorch/pull/203201))
+- [BE][MPS] Use std::in_range for integer range checks ([#203936](https://github.com/pytorch/pytorch/pull/203936))
+- [MPS] Change hash key for   MPSGraphCache and MPSKernelCache to  string ([#187327](https://github.com/pytorch/pytorch/pull/187327))
+- [MPS] Share one dense 2D kernel between max_pool2d and avg_pool2d ([#206619](https://github.com/pytorch/pytorch/pull/206619))
+### security
