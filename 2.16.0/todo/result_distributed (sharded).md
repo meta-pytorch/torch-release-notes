@@ -25,38 +25,27 @@ security. Everything except "not user facing" is published.
 ### bc breaking
 - `ShardedGradScaler` now defaults to the current accelerator instead of CUDA ([#200621](https://github.com/pytorch/pytorch/pull/200621))
 
-  The default value of `device` changes from `"cuda"` to `None`, which resolves to `torch.accelerator.current_accelerator()`, falling back to `"cuda"` when there is none. Before, on non-CUDA accelerators (XPU, HPU, MTIA, PrivateUse1 backends), a default-constructed `ShardedGradScaler` warned `torch.cuda.amp.GradScaler is enabled, but CUDA is not available.  Disabling.` and FSDP mixed-precision training ran without loss scaling. It is now enabled on that accelerator. CUDA machines, CPU-only machines and MPS (which detection skips) are unchanged. CPU training on a host with an accelerator (for example with Gloo) now enables the scaler on the accelerator, and the `found_inf` all-reduce in `unscale_()` then fails; pass `device="cpu"` for CPU training. A PrivateUse1 backend that registers accelerator hooks without a matching Python device module now raises `RuntimeError` at construction. Pass `device="cuda"` to restore the old behavior.
+  On XPU, HPU, MTIA or PrivateUse1, `ShardedGradScaler()` used to warn `torch.cuda.amp.GradScaler is enabled, but CUDA is not available.  Disabling.` and skip loss scaling; now it is enabled. For CPU training on an accelerator host, pass `device="cpu"`. For the old behavior, pass `device="cuda"`.
 
   Version 2.15:
   ```python
-  # On a machine whose accelerator is XPU
-  >>> scaler = ShardedGradScaler()
-  UserWarning: torch.cuda.amp.GradScaler is enabled, but CUDA is not available.  Disabling.
-  >>> scaler.is_enabled()
+  >>> ShardedGradScaler().is_enabled()  # on XPU
   False
   ```
 
   Version 2.16:
   ```python
-  # On a machine whose accelerator is XPU
-  >>> scaler = ShardedGradScaler()
-  >>> scaler.is_enabled()
+  >>> ShardedGradScaler().is_enabled()  # on XPU
   True
-  >>> ShardedGradScaler(device="cuda").is_enabled()  # old behavior
-  UserWarning: torch.cuda.amp.GradScaler is enabled, but CUDA is not available.  Disabling.
-  False
   ```
-  <!-- REVIEW: run on a CPU-only build with torch.accelerator.current_accelerator() mocked to return xpu; confirm on real XPU hardware. -->
+  <!-- REVIEW: run with the accelerator mocked as XPU on CPU; confirm on XPU. -->
 ### deprecation
 ### new features
 ### improvements
 ### bug fixes
-- Fix `ShardedGradScaler` failing to back off the scale with CPU-offloaded gradients, caused by a non-blocking device-to-host copy of `found_inf` ([#203513](https://github.com/pytorch/pytorch/pull/203513))
-  <!-- REVIEW: label `release notes: distributed (sharded)`; FSDP code, owner may prefer distributed (fsdp) -->
+- Fix `ShardedGradScaler` not backing off the scale with CPU-offloaded gradients ([#203513](https://github.com/pytorch/pytorch/pull/203513))
 ### performance
 ### docs
-- Add examples to the `reduce_scatter` docstring and fix misleading comments in distributed docstring examples ([#190935](https://github.com/pytorch/pytorch/pull/190935))
-  <!-- REVIEW: label `release notes: distributed (sharded)`; the docstring is in c10d, so the owner may prefer distributed (c10d) -->
 ### devs
 ### not user facing
 - Fix a ShardedTensor test deadlock by shutting down RPC before the NCCL barrier ([#200369](https://github.com/pytorch/pytorch/pull/200369))

@@ -25,17 +25,22 @@ security. Everything except "not user facing" is published.
 ### bc breaking
 ### deprecation
 ### new features
-- Add an experimental opt-in for native FSDP2 collective copies that speeds up `Shard(1)`/`Shard(2)` parameters: `FSDPModule.set_reduce_scatter_input_fn` and the new `torch.distributed.fsdp.experimental` module (`AllGatherInput`, `all_gather_output_fn_with_native_copy`, `reduce_scatter_input_fn_with_native_copy`) ([#197701](https://github.com/pytorch/pytorch/pull/197701))
-- Add `FSDPModule.set_unshard_in_current_stream()`, the public counterpart of `_set_unshard_async_op`. It makes FSDP issue its own all-gathers from the current stream, which avoids inter-stream memory fragmentation; explicit forward prefetching is needed to keep the all-gathers overlapped ([#202343](https://github.com/pytorch/pytorch/pull/202343))
-  <!-- REVIEW: release notes: distributed (fsdp2); method checked present in the 2.16.0 RC -->
+- Add `FSDPModule.set_custom_all_reduce()` to replace the HSDP or `replicate()` gradient all-reduce ([#203312](https://github.com/pytorch/pytorch/pull/203312))
+- Add `FSDPModule.set_unshard_in_current_stream()` to issue all-gathers on the current stream ([#202343](https://github.com/pytorch/pytorch/pull/202343))
+- Add experimental native collective copies for faster `Shard(1)`/`Shard(2)` parameters via `torch.distributed.fsdp.experimental` ([#197701](https://github.com/pytorch/pytorch/pull/197701))
 ### improvements
-- Register the FSDP2 custom ops (`fsdp::all_gather_copy_in`, `split_with_sizes_copy`, `chunk_cat` and `copy_`) once for all backends instead of for a fixed list of devices, so they now dispatch on backends such as MPS, XLA and PrivateUse1 that previously lacked a kernel ([#201854](https://github.com/pytorch/pytorch/pull/201854))
-- Keep an FSDP2 unsharded parameter's `grad_dtype` fixed from forward through backward, so a compiled backward does not upcast low-precision gradients ([#200196](https://github.com/pytorch/pytorch/pull/200196))
-- Support uneven sharding on a nonzero dimension (`Shard(i > 0)`) in FSDP2, which previously raised `NotImplementedError: FSDP does not support uneven sharding on dim <i>`; all-gather extensions on such parameters must pad their inputs on short and empty ranks ([#203465](https://github.com/pytorch/pytorch/pull/203465))
+- Support uneven `Shard(i > 0)` parameters ([#203465](https://github.com/pytorch/pytorch/pull/203465))
+- Add `FSDPModule.get_all_gather_copy_in_stream()` to order copies after CPU-offload transfers ([#205180](https://github.com/pytorch/pytorch/pull/205180))
+- Register FSDP2 custom ops for all backends, such as MPS and PrivateUse1 ([#201854](https://github.com/pytorch/pytorch/pull/201854))
+- Keep `grad_dtype` fixed so a compiled backward does not upcast low-precision gradients ([#200196](https://github.com/pytorch/pytorch/pull/200196))
 ### bug fixes
+- Fix integer `reshard_after_forward` failing with groups unused in backward or `Shard(i > 0)` parameters ([#199729](https://github.com/pytorch/pytorch/pull/199729), [#200985](https://github.com/pytorch/pytorch/pull/200985))
+- Fix size-1 shard groups dropping all-gather extension payloads and dividing gradients twice ([#200986](https://github.com/pytorch/pytorch/pull/200986), [#203693](https://github.com/pytorch/pytorch/pull/203693))
 ### performance
+- Cut memory and copies on size-1 shard meshes, and speed up the mixed-dtype gradient copy-in up to 3x ([#203556](https://github.com/pytorch/pytorch/pull/203556), [#204942](https://github.com/pytorch/pytorch/pull/204942), [#204750](https://github.com/pytorch/pytorch/pull/204750), [#204752](https://github.com/pytorch/pytorch/pull/204752))
 ### docs
 ### devs
+- Fix building the chunk-cat CUDA kernel with ROCm 6.2.1's clang ([#202130](https://github.com/pytorch/pytorch/pull/202130))
 ### not user facing
 - Add private native FSDP2 all-gather copy-out and reduce-scatter copy-in ops ([#197204](https://github.com/pytorch/pytorch/pull/197204))
 - Separate FSDP2 collective copy preparation from execution ([#200034](https://github.com/pytorch/pytorch/pull/200034))

@@ -25,110 +25,61 @@ security. Everything except "not user facing" is published.
 ### bc breaking
 - Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
 
-  Windows CUDA wheels no longer ship the CUDA runtime DLLs in `torch/lib`. They declare `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13` as dependencies, and `import torch` locates each CUDA library through `cuda-pathfinder`, as Linux CUDA wheels already do. This shrinks the Windows wheel to about 277 MB and avoids loading duplicate copies of the CUDA DLLs when several packages in one process ship their own. `pip install` installs the new dependencies automatically. Installs that skip dependencies (`pip install --no-deps`, offline copies of the `torch` wheel alone) must install them too. If a library cannot be found, `import torch` warns `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`, and if `cuda-pathfinder` itself is missing it warns `cuda-pathfinder is not installed or is unable to find DLLs; falling back to CUDA DLLs from the torch package.`
+  The wheels no longer ship CUDA DLLs in `torch\lib`. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds. Installs that skip dependencies (`--no-deps`, a copied `torch` wheel) warn `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the packages too.
 
   Version 2.15:
   ```bash
-  # CUDA DLLs bundled in the torch wheel
-  pip install torch --index-url https://download.pytorch.org/whl/cu132
+  pip install --no-deps torch-2.15.0-cp312-cp312-win_amd64.whl  # CUDA DLLs bundled
   ```
 
   Version 2.16:
   ```bash
-  # torch plus the NVIDIA CUDA runtime packages it now depends on
-  pip install torch --index-url https://download.pytorch.org/whl/cu132
+  pip install torch --index-url https://download.pytorch.org/whl/cu132  # adds the NVIDIA packages
   ```
-  <!-- REVIEW: Not run (needs Windows with a GPU). Confirm the BC framing and that download.pytorch.org serves the nvidia-*/cuda-toolkit Windows packages; #202589 only hardens this new loading path, so it is folded in here. -->
-- Cuspy (`torch.profiler.CuspyConfig`) now requires a PyTorch build with CUDA 13.5 or newer and libcupti 13.5 or newer ([#203609](https://github.com/pytorch/pytorch/pull/203609))
+  <!-- REVIEW: Not run (needs Windows with a GPU). Confirm download.pytorch.org serves the Windows nvidia-*/cuda-toolkit packages. -->
+- ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
 
-  In 2.15, Cuspy accepted any build with libcupti 13.3 or newer. Because the `cupti-python` wheel can bring a libcupti newer than the toolkit, that check passed on CUDA 13.2 builds, where Cuspy could hang. Cuspy now also checks `torch.version.cuda`. On the default CUDA 13.2 wheels and on CUDA 13.4 wheels, starting a Cuspy profile raises `RuntimeError: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2`, and a libcupti older than 13.5 raises `RuntimeError: Cuspy requires libcupti >= 130500; ...`. `torch.cuda.graph` Python launch stacks (`annotation_config={"record_py_stacks": True}`) rely on Cuspy and have the same requirement. To keep using Cuspy, install the CUDA 13.5 wheels.
-
-  Version 2.15:
-  ```python
-  >>> import torch
-  >>> from torch.profiler import profile, ProfilerActivity, ProfilerActivityConfig, CuspyConfig
-  >>> cuda_config = ProfilerActivityConfig(profiler_configs=[CuspyConfig()])
-  >>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cuda_config}]) as prof:
-  ...     torch.ones(1024, device="cuda").sum()
-  # profiles on a CUDA 13.2 build with libcupti >= 13.3
-  ```
-
-  Version 2.16:
-  ```python
-  >>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cuda_config}]) as prof:
-  ...     torch.ones(1024, device="cuda").sum()
-  RuntimeError: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2
-  ```
-  ```bash
-  # Use the CUDA 13.5 wheels instead
-  pip install torch --index-url https://download.pytorch.org/whl/cu135
-  ```
-  <!-- REVIEW: Not run (needs a CUDA GPU); error text is from torch/profiler/_cuspy/core.py on the release branch. Confirm the error surfaces at profile start, and consider routing to profiler (the PR is labeled releng). -->
-- ROCm 7.14 wheels are no longer published; ROCm wheels are built for ROCm 10.1 ([#196753](https://github.com/pytorch/pytorch/pull/196753))
-
-  PyTorch 2.15 published `rocm7.14` and `rocm10.0` wheels. This change replaces ROCm 7.14 with ROCm 10.1 in the binary builds and in trunk CI. Users on ROCm 7.14 should upgrade their ROCm install or stay on PyTorch 2.15.
+  Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
 
   Version 2.15:
   ```bash
-  pip install torch --index-url https://download.pytorch.org/whl/rocm7.14
+  pip install torch --index-url https://download.pytorch.org/whl/rocm7.14  # or rocm10.0
   ```
 
   Version 2.16:
   ```bash
-  pip install torch --index-url https://download.pytorch.org/whl/rocm10.1
+  pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
   ```
-  <!-- REVIEW: The release branch builds ROCm 10.1 and 10.2 (10.0 is dropped by a PR in another slice); merge with the ROCm 10.2 / 10.0-drop entries when grouping. -->
 ### deprecation
 ### new features
-- Publish ROCm preview nightly wheels that follow AMD's preview ROCm SDK, for Python 3.12 and newer, on the `https://download.pytorch.org/whl/nightly/rocm-preview` index; release builds do not include them ([#200409](https://github.com/pytorch/pytorch/pull/200409))
 ### improvements
-- Add CUDA 13.5 (`cu135`) wheel and libtorch builds for Linux x86_64 and Linux aarch64, and build MAGMA for CUDA 13.5 on Windows ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828))
-- Upgrade cuDNN from 9.26 to 9.28.1 for the CUDA 13.2, 13.4 and 13.5 builds on Linux and Windows ([#204817](https://github.com/pytorch/pytorch/pull/204817))
-- Add GB300 smoke tests on CUDA 13.4 to CI ([#200639](https://github.com/pytorch/pytorch/pull/200639))
-- Build the Python 3.15 and 3.15t wheels with the final CPython 3.15 release instead of 3.15.0rc2 ([#203429](https://github.com/pytorch/pytorch/pull/203429))
-- Re-enable Inductor's Origami GEMM heuristics on ROCm 10.0 and newer when `rocm-origami` 0.0.3 or newer is installed; older versions log a warning and disable Origami ([#201122](https://github.com/pytorch/pytorch/pull/201122))
-- Raise the `torch` wheel's minimum `typing-extensions` requirement from 4.13.0 to 4.15.0 ([#186969](https://github.com/pytorch/pytorch/pull/186969))
-- Install the pinned dependencies of `torch`, `torchvision` and `torchaudio` in their own layer of the official PyTorch Docker images, so pulling a newer image re-downloads only the layer that holds the PyTorch packages when the dependency pins have not changed; previously every nightly image replaced one 3.3 GB layer ([#203226](https://github.com/pytorch/pytorch/pull/203226))
-  <!-- REVIEW: The PR measured the problem on nightly images only and left layer reuse to be checked after merge; confirm the reuse works and whether release images (not just nightlies) benefit. -->
-- Add CUDA 13.5 (`cu135`) Windows wheels with cuDNN 9.27.0.42, build the CUDA 13.5 manylinux builder images for x86_64 and aarch64, the CUDA 13.5 MAGMA package and the official CUDA 13.5 Docker images, and test CUDA 13.5 in periodic CI ([#205032](https://github.com/pytorch/pytorch/pull/205032), [#204535](https://github.com/pytorch/pytorch/pull/204535), [#203610](https://github.com/pytorch/pytorch/pull/203610), [#203611](https://github.com/pytorch/pytorch/pull/203611), [#203612](https://github.com/pytorch/pytorch/pull/203612), [#205742](https://github.com/pytorch/pytorch/pull/205742), [#204724](https://github.com/pytorch/pytorch/pull/204724))
-  <!-- REVIEW: merge with the CUDA 13.5 Linux wheel entry (#204391, another slice) so 2.16 has one CUDA 13.5 entry. -->
-- Annotate the batched memcpy nodes that CUDA 13.5 can capture in CUDA graphs, so `torch.cuda.graph` kernel annotations cover them ([#205997](https://github.com/pytorch/pytorch/pull/205997))
-  <!-- REVIEW: labeled `release notes: releng`, but this is a CUDA graph annotation change; consider moving it to the cuda worksheet. -->
-- Compress the ahead-of-time compiled CuTeDSL and Triton kernels embedded in CUDA builds to shrink the CUDA wheels; the native-AOT build stage now requires `cuda-bindings>=13.2,<14` ([#205671](https://github.com/pytorch/pytorch/pull/205671))
-  <!-- REVIEW: the PR gives per-kernel savings only; add the wheel size reduction if known. -->
-- Build the XPU Triton wheel as a single `cp312-abi3` wheel for Python 3.12 and newer on Linux and Windows, instead of one wheel per Python version (free-threaded 3.14t and 3.15t keep their own wheels) ([#205857](https://github.com/pytorch/pytorch/pull/205857))
-- Update the `intel-pti` dependency of the XPU wheels to 1.2.1 ([#206796](https://github.com/pytorch/pytorch/pull/206796))
-- Enable per-collective configs on the `nccl` (nccl2) backend with RCCL 2.31+ on ROCm, and use native `ncclGather` there instead of the send/recv fallback ([#202250](https://github.com/pytorch/pytorch/pull/202250))
-  <!-- REVIEW: label `release notes: releng`; the change is in c10d's nccl2 backend, so the owner may prefer distributed (c10d) or rocm -->
-- Upgrade the XPU support packages to Intel oneAPI Deep Learning Essentials 2026.2 and OMIX 0.5.0 on Linux and Windows ([#202396](https://github.com/pytorch/pytorch/pull/202396))
-- Upgrade NCCL to 2.32.3 for CUDA 13.0, 13.2 and 13.4 builds; CUDA 12.6 builds stay on NCCL 2.29.3 to keep sm50 support ([#199979](https://github.com/pytorch/pytorch/pull/199979))
-  <!-- REVIEW: The skip-3 slice also lists this PR (the other land); keep only one entry. -->
-- Upgrade NCCL to 2.32.3 in the CUDA 13.0, 13.2 and 13.4 wheels; CUDA 12.6 wheels stay on NCCL 2.29.3 for sm50 support ([#199979](https://github.com/pytorch/pytorch/pull/199979))
+- Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828), [#205032](https://github.com/pytorch/pytorch/pull/205032), [#204535](https://github.com/pytorch/pytorch/pull/204535), [#203610](https://github.com/pytorch/pytorch/pull/203610), [#203611](https://github.com/pytorch/pytorch/pull/203611), [#203612](https://github.com/pytorch/pytorch/pull/203612), [#205742](https://github.com/pytorch/pytorch/pull/205742), [#204724](https://github.com/pytorch/pytorch/pull/204724))
+- Upgrade cuDNN to 9.28.1 and NCCL to 2.32.3 in the CUDA wheels ([#204817](https://github.com/pytorch/pytorch/pull/204817), [#199979](https://github.com/pytorch/pytorch/pull/199979))
+- Upgrade the XPU wheels to Intel Deep Learning Essentials 2026.2, OMIX 0.5.0 and `intel-pti` 1.2.1, and ship one `cp312-abi3` XPU Triton wheel for Python 3.12+ ([#202396](https://github.com/pytorch/pytorch/pull/202396), [#206796](https://github.com/pytorch/pytorch/pull/206796), [#205857](https://github.com/pytorch/pytorch/pull/205857))
+- Build the Python 3.15 and 3.15t wheels against the final CPython 3.15 release ([#203429](https://github.com/pytorch/pytorch/pull/203429))
+- Raise the minimum `typing-extensions` to 4.15.0 ([#186969](https://github.com/pytorch/pytorch/pull/186969))
+- Shrink the CUDA wheels by compressing their ahead-of-time compiled CuTeDSL and Triton kernels ([#205671](https://github.com/pytorch/pytorch/pull/205671))
+  <!-- REVIEW: add the wheel size reduction if known. -->
+- Put the pinned dependencies in their own layer of the official Docker images, so pulling a newer image downloads less ([#203226](https://github.com/pytorch/pytorch/pull/203226))
+  <!-- REVIEW: confirm layer reuse works, incl. release images. -->
 ### bug fixes
-- Fix `torch.xpu.device_count()` ignoring `ONEAPI_DEVICE_SELECTOR` before XPU initialization, which reported GPUs the selector hid and made `init_process_group()` pick an XCCL backend that then failed to initialize ([#202844](https://github.com/pytorch/pytorch/pull/202844))
-- Fix `pip check` reporting `nvidia-cusparselt-cu13 0.8.1 is not supported on this platform` after installing the Linux aarch64 CUDA 13 wheels: the CUDA 13 wheels now require `nvidia-cusparselt-cu13==0.8.1.post1`, which has the same libraries and corrected wheel metadata ([#202090](https://github.com/pytorch/pytorch/pull/202090))
-- Move the CUDA 13.4 wheels to CUDA 13.4.3 and pin cuBLAS 13.4.3.11 in the CUDA 13.2 Linux wheels, picking up cuBLAS fixes for incorrect results in out-of-place fixed-point emulation matmul, Ozaki double-complex BLAS3 routines, Ozaki-I FP64 emulation on B200/GB200, and cuBLASLt grouped GEMM on Blackwell ([#203545](https://github.com/pytorch/pytorch/pull/203545))
-  <!-- REVIEW: the CUDA 13.4 Linux wheels keep their `nvidia-cublas>=13.7.0.27,<=13.8.1.7` pin; check that they actually get the fixed cuBLAS. -->
-- Make MPS available on virtualized Apple GPUs, such as GitHub-hosted macOS runners, which were skipped with the warning `Skipping device ... that does not support Metal 2.0` ([#202928](https://github.com/pytorch/pytorch/pull/202928))
-- Update the bundled MKL to 2026.2.0 in x86 Linux and Windows wheels. This fixes `torch.linalg.svd` raising `LinAlgError` on well-conditioned matrices with tightly clustered singular values. Float32 BLAS and LAPACK results on x86 can change slightly ([#203059](https://github.com/pytorch/pytorch/pull/203059))
+- Fix `pip check` rejecting `nvidia-cusparselt-cu13` after installing the Linux aarch64 CUDA wheels ([#202090](https://github.com/pytorch/pytorch/pull/202090))
+- Move the CUDA 13.4 wheels to 13.4.3 and pin cuBLAS 13.4.3.11 in the CUDA 13.2 wheels, fixing wrong results in emulated and grouped GEMMs ([#203545](https://github.com/pytorch/pytorch/pull/203545))
+  <!-- REVIEW: CUDA 13.4 Linux wheels keep `nvidia-cublas>=13.7.0.27,<=13.8.1.7`; do they get the fix? -->
+- Update MKL to 2026.2.0 in x86 wheels, fixing `torch.linalg.svd` raising `LinAlgError` on clustered singular values ([#203059](https://github.com/pytorch/pytorch/pull/203059))
 ### performance
-- Build macOS wheels with oneDNN, using Accelerate as its BLAS, and stop using NNPACK on macOS. On Apple silicon, CPU convolutions are about 2.6x faster than in 2.15 (geometric mean), and LSTMs are 1.35-2x faster for batch sizes of 4 or more ([#203227](https://github.com/pytorch/pytorch/pull/203227), [#204481](https://github.com/pytorch/pytorch/pull/204481))
-  <!-- REVIEW: #204481 also drops USE_PYTORCH_METAL_EXPORT (optimize_for_mobile(backend="metal")) and USE_COREML_DELEGATE from macOS wheels. Not listed as BC because torch.jit.script/trace/load are absent in the 2.16 RC, so no public path reaches them; confirm. -->
-- Run the grouped mm operator microbenchmarks on B200 in CI ([#204487](https://github.com/pytorch/pytorch/pull/204487))
+- Build macOS wheels with oneDNN on Accelerate instead of NNPACK: CPU convolutions are about 2.6x and LSTMs up to 2x faster on Apple silicon ([#203227](https://github.com/pytorch/pytorch/pull/203227), [#204481](https://github.com/pytorch/pytorch/pull/204481))
+  <!-- REVIEW: #204481 also drops the Metal export and Core ML delegate from macOS wheels; confirm not BC. -->
 ### docs
-- Move the `torch.distributed` submodule pages (`distributed.tensor`, FSDP, RPC, elastic and others) under `distributed/` in the docs; the old URLs redirect, but drop their `#anchors` ([#200857](https://github.com/pytorch/pytorch/pull/200857))
-- Remove the pre-review step from the pull request lifecycle in `CONTRIBUTING.md` and the maintainer guide: triaged PRs now go straight to review ([#204234](https://github.com/pytorch/pytorch/pull/204234))
+- Remove the pre-review step from the PR lifecycle in `CONTRIBUTING.md` ([#204234](https://github.com/pytorch/pytorch/pull/204234))
 ### devs
-- Require scikit-build-core 1.1.1 to build from source. Editable installs (`pip install -e .`) now keep their compiled artifacts in `build/install/<wheel tag>/` instead of zipping them into a wheel on every install, which saved several GB and about five minutes per debug rebuild. Set `SKBUILD_EDITABLE_REBUILD_DIR` to keep editable installs from separate build trees apart ([#200913](https://github.com/pytorch/pytorch/pull/200913))
-- Apply one precedence rule to every build option forwarded from the environment: environment variables win over `-D`/`cmake.define`, which win over `pyproject.toml`, which wins over the build directory's cache. `BLAS`, `MKL_THREADING`, `TORCH_CUDA_ARCH_LIST` and `CUDNN_*` set in the shell now re-apply on every build, as `USE_*` and `BUILD_*` already did ([#201666](https://github.com/pytorch/pytorch/pull/201666))
-- Build oneDNN by default (`USE_MKLDNN=ON`) on all AArch64 CPUs, including Apple silicon Macs; Windows arm64 builds set `USE_MKLDNN=0` explicitly to keep their current behavior ([#203582](https://github.com/pytorch/pytorch/pull/203582))
-- Remove the `TH_BINARY_BUILD` environment variable from the wheel builds; the MAGMA-related link settings it controlled now follow the build configuration (MKL with CUDA on Linux, MAGMA on Windows) ([#204482](https://github.com/pytorch/pytorch/pull/204482))
-- Let downstream Linux wheel builds customize runtime dependency bundling, runtime library paths and platform tags in `repair_wheel.py` with `PYTORCH_RUNTIME_DEPENDENCY_POLICY=custom`, `PYTORCH_CUSTOM_WHEEL_DEPENDENCY_HOOK` and `PYTORCH_CUSTOM_WHEEL_PLATFORM_TAG` ([#201033](https://github.com/pytorch/pytorch/pull/201033))
-- Support GitHub-native PR stacks in the PyTorch merge bot: `@pytorchbot merge` lands every open PR from the bottom of the stack up to the commented one, one commit per PR; `@pytorchbot revert` also reverts the stacked PRs that landed on top; and `@pytorchbot rebase` merges the target branch into the stack's branches instead of force-pushing ([#199713](https://github.com/pytorch/pytorch/pull/199713), [#199714](https://github.com/pytorch/pytorch/pull/199714), [#199715](https://github.com/pytorch/pytorch/pull/199715), [#199716](https://github.com/pytorch/pytorch/pull/199716), [#199717](https://github.com/pytorch/pytorch/pull/199717))
-- Ask contributors to keep PR stacks under 10 PRs (new "Keep PR stacks small" section in `CONTRIBUTING.md`); the automated PR review requests changes on the 10th and later PRs of a ghstack stack ([#202800](https://github.com/pytorch/pytorch/pull/202800))
-- Make the Linux wheel build script respect explicitly set `USE_MKLDNN`, `USE_MKLDNN_ACL`, `ACL_ROOT_DIR` and `BLAS` on aarch64 instead of overwriting them, so downstream builds can use other BLAS and oneDNN configurations ([#201021](https://github.com/pytorch/pytorch/pull/201021))
-- Make CUDA wheels built with an unset or empty `PYTORCH_EXTRA_INSTALL_REQUIREMENTS` still declare their Triton dependency ([#201025](https://github.com/pytorch/pytorch/pull/201025))
-- Move the Kineto sources from the `third_party/kineto` submodule into `torch/csrc/profiler/kineto` ([#201220](https://github.com/pytorch/pytorch/pull/201220))
+- Require scikit-build-core 1.1.1; editable installs keep build artifacts in `build/install/<wheel tag>/` instead of re-zipping a wheel ([#200913](https://github.com/pytorch/pytorch/pull/200913))
+- Let environment variables override `-D`, `pyproject.toml` and the CMake cache for every build option, including `BLAS` and `TORCH_CUDA_ARCH_LIST` ([#201666](https://github.com/pytorch/pytorch/pull/201666))
+- Build oneDNN by default (`USE_MKLDNN=ON`) on all AArch64 CPUs, including Apple silicon ([#203582](https://github.com/pytorch/pytorch/pull/203582))
+- Remove the `TH_BINARY_BUILD` environment variable from wheel builds ([#204482](https://github.com/pytorch/pytorch/pull/204482))
+- Make downstream Linux wheel builds customizable via `repair_wheel.py` hooks and explicit `USE_MKLDNN`/`BLAS` settings, and keep their Triton dependency ([#201033](https://github.com/pytorch/pytorch/pull/201033), [#201021](https://github.com/pytorch/pytorch/pull/201021), [#201025](https://github.com/pytorch/pytorch/pull/201025))
+- Move the Kineto sources from `third_party/kineto` into `torch/csrc/profiler/kineto` ([#201220](https://github.com/pytorch/pytorch/pull/201220))
+- Support GitHub-native PR stacks in `@pytorchbot merge`, `revert` and `rebase`, and keep PR stacks under 10 PRs ([#199713](https://github.com/pytorch/pytorch/pull/199713), [#199714](https://github.com/pytorch/pytorch/pull/199714), [#199715](https://github.com/pytorch/pytorch/pull/199715), [#199716](https://github.com/pytorch/pytorch/pull/199716), [#199717](https://github.com/pytorch/pytorch/pull/199717), [#202800](https://github.com/pytorch/pytorch/pull/202800))
 ### not user facing
 - Bump pip from 26.1.2 to 26.2 in the CI Docker images ([#195637](https://github.com/pytorch/pytorch/pull/195637))
 - Bump aiohttp from 3.14.3 to 3.14.4 in the CI Docker images ([#201463](https://github.com/pytorch/pytorch/pull/201463))
@@ -398,4 +349,6 @@ security. Everything except "not user facing" is published.
 - [torchtitan hash update] update the pinned torchtitan hash ([#207075](https://github.com/pytorch/pytorch/pull/207075))
 - Port distributed issue triage to the pi agent harness ([#199588](https://github.com/pytorch/pytorch/pull/199588))
 - Route distributed issues in first-pass triage and drop the second pass ([#203484](https://github.com/pytorch/pytorch/pull/203484))
+- Add GB300 smoke tests on CUDA 13.4 to CI ([#200639](https://github.com/pytorch/pytorch/pull/200639))
+- Run the grouped mm operator microbenchmarks on B200 in CI ([#204487](https://github.com/pytorch/pytorch/pull/204487))
 ### security

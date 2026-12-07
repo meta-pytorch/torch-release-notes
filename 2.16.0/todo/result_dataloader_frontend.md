@@ -23,32 +23,19 @@ security. Everything except "not user facing" is published.
 
 ## dataloader_frontend
 ### bc breaking
-- Remove the deprecated `RoutedDecoder` datapipe, its `.routed_decode()` functional form, and `torch.utils.data.datapipes.utils.decoder` ([#204066](https://github.com/pytorch/pytorch/pull/204066))
+- Remove the deprecated `RoutedDecoder` datapipe, `.routed_decode()` and `torch.utils.data.datapipes.utils.decoder` ([#204066](https://github.com/pytorch/pytorch/pull/204066))
 
-  These APIs have emitted a `FutureWarning` announcing their removal since 1.12. The decoder's default handlers called `pickle.loads` on `.pickle` and `.pyd` payloads, so decoding an untrusted dataset could execute arbitrary code. Datapipes have also been removed from `torchdata`. There is no replacement: decode samples in your own function (for example with `IterDataPipe.map`), and do not unpickle untrusted data.
+  They had warned since 1.12, and their default handlers unpickled untrusted data. There is no replacement; decode samples in your own function.
 
   Version 2.15:
   ```python
-  from torch.utils.data.datapipes.iter import IterableWrapper, RoutedDecoder
-
-  dp = IterableWrapper(file_stream_pairs).routed_decode()
-  # FutureWarning: `RoutedDecoderIterDataPipe()` and its functional API `.routed_decode()` are
-  # deprecated since 1.12 and will be removed in 1.13.
+  dp = IterableWrapper(pairs).routed_decode()  # FutureWarning
   ```
 
   Version 2.16:
   ```python
-  from torch.utils.data.datapipes.iter import RoutedDecoder
-  # ImportError: cannot import name 'RoutedDecoder' from 'torch.utils.data.datapipes.iter'
-
-  import torch.utils.data.datapipes.utils.decoder
-  # ModuleNotFoundError: No module named 'torch.utils.data.datapipes.utils.decoder'
-
-  dp = IterableWrapper(file_stream_pairs).routed_decode()
-  # AttributeError: 'IterableWrapperIterDataPipe' object has no attribute 'routed_decode'
-
-  # Decode with your own function instead:
-  dp = IterableWrapper(file_stream_pairs).map(my_decode_fn)
+  dp = IterableWrapper(pairs).routed_decode()  # AttributeError
+  dp = IterableWrapper(pairs).map(my_decode_fn)
   ```
 ### deprecation
 ### new features
@@ -57,7 +44,6 @@ security. Everything except "not user facing" is published.
 ### performance
 ### docs
 ### devs
-### Untopiced
 ### not user facing
 - Enable more tests on s390x ([#198886](https://github.com/pytorch/pytorch/pull/198886))
 - Move GPU-using core tests out of GENERIC test classes ([#203737](https://github.com/pytorch/pytorch/pull/203737))

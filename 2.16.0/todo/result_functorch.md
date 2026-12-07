@@ -29,7 +29,7 @@ security. Everything except "not user facing" is published.
 ### bug fixes
 ### performance
 ### docs
-- Add API docs for the prototype stateless RNG module `torch.func._random` ([#205151](https://github.com/pytorch/pytorch/pull/205151))
+- Document the prototype stateless RNG module `torch.func._random` ([#205151](https://github.com/pytorch/pytorch/pull/205151))
 ### devs
 ### not user facing
 - Refactor `test_constraints` to use `instantiate_device_type_tests` ([#189848](https://github.com/pytorch/pytorch/pull/189848))

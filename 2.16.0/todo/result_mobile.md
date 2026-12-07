@@ -27,15 +27,12 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
-- Fix `torch.device(type, index)` in TorchScript: it raised `Expected String but got Int` when graph executor optimization was off, and the peephole pass folded a non-constant index to 0, so it returned `cuda:0` for every index ([#200636](https://github.com/pytorch/pytorch/pull/200636))
-- Raise `Storage size calculation overflowed` on mobile builds for tensors whose element count or storage size overflows, instead of silently wrapping the size ([#203242](https://github.com/pytorch/pytorch/pull/203242))
-- Fix kernel override and deregistration on mobile builds, which now restore the previous kernel as server builds do, and support `OperatorHandle::getTags()` and `hasTag()` there ([#203469](https://github.com/pytorch/pytorch/pull/203469))
-- Fix selective (mobile) builds traced before 2.15 failing with `dtype 'Float' not selected for kernel tag cascade_powsum_cpu` in `vector_norm`, a regression in 2.15 ([#205834](https://github.com/pytorch/pytorch/pull/205834))
+- Fix TorchScript `torch.device(type, index)` raising errors or ignoring the index ([#200636](https://github.com/pytorch/pytorch/pull/200636))
+- Fix mobile builds wrapping overflowing storage sizes, mishandling kernel overrides, and failing in `vector_norm` with pre-2.15 selective builds ([#203242](https://github.com/pytorch/pytorch/pull/203242), [#203469](https://github.com/pytorch/pytorch/pull/203469), [#205834](https://github.com/pytorch/pytorch/pull/205834))
 ### performance
 ### docs
 ### devs
-- Remove the unused `USE_LITE_PROTO`, `BUILD_JNI` and `TRACING_BASED` CMake options ([#205513](https://github.com/pytorch/pytorch/pull/205513))
-- Remove the mobile-only CMake options `BUILD_LITE_INTERPRETER`, `BUILD_MOBILE_BENCHMARK`, `BUILD_MOBILE_TEST`, `USE_VULKAN` (with `USE_VULKAN_FP16_INFERENCE` and `USE_VULKAN_RELAXED_PRECISION`), `USE_PYTORCH_METAL`, `USE_PYTORCH_METAL_EXPORT`, `USE_COREML_DELEGATE`, `USE_SOURCE_DEBUG_ON_MOBILE` and `USE_LITE_INTERPRETER_PROFILER` ([#205515](https://github.com/pytorch/pytorch/pull/205515))
+- Remove unused and mobile-only CMake options, e.g. `BUILD_LITE_INTERPRETER` and `USE_VULKAN` ([#205513](https://github.com/pytorch/pytorch/pull/205513), [#205515](https://github.com/pytorch/pytorch/pull/205515))
 ### not user facing
 ### security
-- Reject out-of-range operator indices when loading lite interpreter models that need operator upgraders, instead of reading out of bounds ([#202626](https://github.com/pytorch/pytorch/pull/202626))
+- Bounds-check operator indices when loading lite interpreter models ([#202626](https://github.com/pytorch/pytorch/pull/202626))

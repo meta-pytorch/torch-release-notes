@@ -27,15 +27,15 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
-- Fix `torch.amp.GradScaler()` silently disabling itself on non-CUDA accelerators such as XPU and MPS: the default `device` is now the current accelerator instead of `"cuda"`, so loss scaling is now enabled there. CUDA and CPU-only builds are unchanged ([#196195](https://github.com/pytorch/pytorch/pull/196195))
-  <!-- REVIEW: on XPU and MPS a default GradScaler() now turns on loss scaling where it used to be disabled, which changes training results; consider moving this to bc breaking to match ShardedGradScaler (#200621). -->
-- Fix entering a `torch.Stream` context not switching the current device when that stream was already the current stream on its device ([#203167](https://github.com/pytorch/pytorch/pull/203167))
+- Fix `torch.amp.GradScaler()` disabling itself on XPU and MPS; it now defaults to the current accelerator ([#196195](https://github.com/pytorch/pytorch/pull/196195))
+  <!-- REVIEW: bc breaking, as for ShardedGradScaler? -->
+- Fix `torch.Stream` contexts not switching the current device ([#203167](https://github.com/pytorch/pytorch/pull/203167))
+- Honor the `blocking` argument of `torch.Event`, which was accepted but ignored; C++ `c10::EventFlag` values are now combinable bit flags, such as `EventFlag::TIMING | EventFlag::BLOCKING` ([#189017](https://github.com/pytorch/pytorch/pull/189017))
 ### performance
 ### docs
-- Add a guide for out-of-tree accelerator backend developers on reusing PyTorch's upstream test suite: hardware classification, adapting tests to backend capabilities, and an incremental bring-up workflow ([#189376](https://github.com/pytorch/pytorch/pull/189376))
+- Add a guide on reusing PyTorch tests for out-of-tree accelerator backends ([#189376](https://github.com/pytorch/pytorch/pull/189376))
+- Move the `torch.mtia.memory` and `torch.mtia.mtia_graph` doc pages under `torch.mtia` in the docs sidebar ([#201403](https://github.com/pytorch/pytorch/pull/201403))
 ### devs
-- Add inter-process sharing to `c10::Event` (`ipcHandle()` and `reconstructFromIPCHandle()`) and the matching `getEventIPCHandle` and `reconstructEventFromIPCHandle` hooks on `DeviceGuardImplInterface`, so accelerator backends can implement IPC events ([#193111](https://github.com/pytorch/pytorch/pull/193111))
-- Let out-of-tree backends configure `@modules`-based test suites with `module_overrides` and `module_allowlist`, as `@ops` already supports with `op_overrides` and `op_allowlist`, and declare per-device dtypes with `ModuleInfo.dtypesIf` ([#189387](https://github.com/pytorch/pytorch/pull/189387))
-- Add the `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION` environment variable to skip test classes by their `hw_classification` label ([#203694](https://github.com/pytorch/pytorch/pull/203694))
+- Let out-of-tree backends implement IPC events in `c10::Event`, configure `@modules` tests, and skip tests with `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION` ([#193111](https://github.com/pytorch/pytorch/pull/193111), [#189387](https://github.com/pytorch/pytorch/pull/189387), [#203694](https://github.com/pytorch/pytorch/pull/203694))
 ### not user facing
 ### security

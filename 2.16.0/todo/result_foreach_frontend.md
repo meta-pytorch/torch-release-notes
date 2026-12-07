@@ -27,14 +27,9 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
-- Support unsigned integer dtypes (`uint16`, `uint32`, `uint64`) in `torch._foreach_copy_` on CUDA, which raised `NotImplementedError` and broke, for example, passing a stateless RNG key to a function compiled with `mode="reduce-overhead"` ([#199172](https://github.com/pytorch/pytorch/pull/199172))
-- Fix a segfault in `torch._foreach_copy` when its two lists have different lengths, and an out-of-bounds read when a `__torch_dispatch__` mode returns more or fewer values than the op's schema declares; both now raise an error ([#196085](https://github.com/pytorch/pytorch/pull/196085))
-- Fix in-place foreach ops on complex inputs under `torch.compile` ([#201839](https://github.com/pytorch/pytorch/pull/201839))
-- Fix Inductor's reinplacing pass analyzing later candidates with stale aliasing and layout metadata ([#205353](https://github.com/pytorch/pytorch/pull/205353))
-- Cap the number of dynamic-shape sub-kernels per combo kernel, fixing `RecursionError` and very long compiles for large dynamic `torch.cat` ([#205934](https://github.com/pytorch/pytorch/pull/205934))
+- Support unsigned integer dtypes in CUDA `_foreach_copy_`, and fix a segfault in `_foreach_copy` with mismatched list lengths and in-place foreach ops on complex inputs under `torch.compile` ([#199172](https://github.com/pytorch/pytorch/pull/199172), [#196085](https://github.com/pytorch/pytorch/pull/196085), [#201839](https://github.com/pytorch/pytorch/pull/201839))
 ### performance
-- Add fused CUDA kernels for `_foreach_add` and `_foreach_sub`, in-place and out-of-place, when one list is `float32` and the other is `float16` or `bfloat16` (for example `float32` parameters updated from `bfloat16` buffers); these previously launched one kernel per tensor ([#203910](https://github.com/pytorch/pytorch/pull/203910), [#205360](https://github.com/pytorch/pytorch/pull/205360))
-  <!-- REVIEW: #205360 narrowed #203910's dtype pairs to those involving float32 and added an out-of-place float32-output path; check the stated coverage. -->
+- Fuse CUDA `_foreach_add` and `_foreach_sub` for `float32` lists mixed with `float16` or `bfloat16` lists ([#203910](https://github.com/pytorch/pytorch/pull/203910), [#205360](https://github.com/pytorch/pytorch/pull/205360))
 ### docs
 ### devs
 ### not user facing

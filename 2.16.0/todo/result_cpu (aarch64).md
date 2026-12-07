@@ -26,17 +26,14 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
-- Make the CPU `layer_norm` forward (and the mean and variance computation of `group_norm`) on aarch64 NEON give the same results as on x86 AVX2. On NEON, long rows also get about 10-20% faster, while rows shorter than about 64 elements get slower ([#204869](https://github.com/pytorch/pytorch/pull/204869))
+- Match x86 AVX2 numerics in NEON `layer_norm` and `group_norm` statistics ([#204869](https://github.com/pytorch/pytorch/pull/204869))
 ### bug fixes
-- Fix `torch.segment_reduce` losing precision for float16 and bfloat16 inputs on CPU and CUDA by accumulating in float; for example, summing 4096 float16 ones returned 2048 ([#204079](https://github.com/pytorch/pytorch/pull/204079))
-- Fix vectorized fused multiply-add for float16 and bfloat16 on CPU, which rounded the product before the add on several builds (aarch64 NEON and SVE, x86 without AVX2, and `fmsub`/`fnmadd`/`fnmsub` on AVX2 and AVX-512). This can change the last bit of results of ops such as float16/bfloat16 `torch.add` and `torch.sub` with `alpha` ([#204074](https://github.com/pytorch/pytorch/pull/204074))
-- Fix BF16 `reciprocal` and BF16/Half `rsqrt` on AArch64 CPUs being more than 1 ULP off and disagreeing with `1 / x`; both now compute in fp32 and round once, as on x86 AVX2, so some results change by up to about 1 ULP and the SVE128 paths are somewhat slower ([#203940](https://github.com/pytorch/pytorch/pull/203940))
+- Fix bf16/fp16 rounding errors in vectorized FMA (NEON, SVE, some x86 paths) and AArch64 `reciprocal` and `rsqrt`; last bits of results may change ([#204074](https://github.com/pytorch/pytorch/pull/204074), [#203940](https://github.com/pytorch/pytorch/pull/203940))
 ### performance
-- Speed up `float64` vectorized CPU kernels on AArch64 with SVE fused multiply-add for `Vectorized<double>` and NEON `double` <-> `int64_t` conversions ([#200724](https://github.com/pytorch/pytorch/pull/200724), [#200730](https://github.com/pytorch/pytorch/pull/200730))
-  <!-- REVIEW: neither PR includes benchmark numbers; confirm these merit a performance entry. -->
+- Speed up vectorized `float64` kernels on AArch64 with SVE FMA and NEON `int64` conversions ([#200724](https://github.com/pytorch/pytorch/pull/200724), [#200730](https://github.com/pytorch/pytorch/pull/200730))
 ### docs
 ### devs
-- Add `VecBool<T>` to the CPU `Vectorized` library; on SVE builds, comparisons now return an SVE predicate (`svbool_t`) instead of a `Vectorized<T>` mask, which affects custom kernels that use `Vectorized` comparisons on SVE ([#202420](https://github.com/pytorch/pytorch/pull/202420))
-  <!-- REVIEW: Check whether out-of-tree kernels that use `Vectorized` comparisons on SVE need a migration note. -->
+- Add `VecBool<T>`: on SVE, `Vectorized` comparisons now return an `svbool_t` predicate instead of a mask ([#202420](https://github.com/pytorch/pytorch/pull/202420))
+  <!-- REVIEW: Do out-of-tree SVE kernels need a migration note? -->
 ### not user facing
 ### security

@@ -27,9 +27,7 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
-- Fix `torch.onnx.export(..., dynamo=True)` producing invalid ONNX models for int32 quantization: int32 `quantize_per_tensor`/`quantize_per_channel` now export as basic ops instead of a `QuantizeLinear` that outputs int32, and narrowed `quant_min`/`quant_max` ranges on other dtypes are now clipped instead of ignored ([#200180](https://github.com/pytorch/pytorch/pull/200180))
-- Fix `torch.onnx.export(..., dynamo=True, verbose=True)` raising `UnicodeEncodeError` on terminals without UTF-8 encoding (such as `cp1252`); progress messages now use `[OK]` and `[FAIL]` markers ([#199522](https://github.com/pytorch/pytorch/pull/199522))
-- Fix boolean `add` exporting as an invalid ONNX graph; it now exports as `Or` ([#203941](https://github.com/pytorch/pytorch/pull/203941))
+- Fix `torch.onnx.export(..., dynamo=True)` emitting invalid models for int32 quantization and boolean `add`, and raising `UnicodeEncodeError` with `verbose=True` ([#200180](https://github.com/pytorch/pytorch/pull/200180), [#203941](https://github.com/pytorch/pytorch/pull/203941), [#199522](https://github.com/pytorch/pytorch/pull/199522))
 ### performance
 ### docs
 ### devs

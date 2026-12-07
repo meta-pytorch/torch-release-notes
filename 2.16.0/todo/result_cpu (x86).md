@@ -26,15 +26,14 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
-- Compute the trailing elements of vectorized CPU elementwise kernels with masked vector loads and stores instead of the scalar fallback, so results no longer depend on an element's position in the tensor; tail elements of binary, pointwise, `pow`, comparison and range-factory kernels may change in the last bits ([#200101](https://github.com/pytorch/pytorch/pull/200101))
-  <!-- REVIEW: the PR body is a one-line re-land note; confirm the user-visible effect (numerics consistency vs. performance) and the area. -->
-- Upgrade oneDNN to v3.14.1 for CPU (x86 and AArch64) ([#202414](https://github.com/pytorch/pytorch/pull/202414))
+- Compute vectorized CPU kernel tails with masked vector ops, which can change their last bits ([#200101](https://github.com/pytorch/pytorch/pull/200101))
+- Upgrade oneDNN to 3.14.1 ([#202414](https://github.com/pytorch/pytorch/pull/202414))
 ### bug fixes
-- Fix a buffer overflow in `zero_()` on MKLDNN tensors with bfloat16 or float16 dtype ([#204364](https://github.com/pytorch/pytorch/pull/204364))
-- Fix the AVX2/AVX512 fast `exp` used by CPU flash attention: it returned 0 for inputs with subnormal results and for inputs in [-87.34, -86.99), and turned NaN into a finite value ([#197785](https://github.com/pytorch/pytorch/pull/197785))
+- Fix overflow in MKLDNN bf16/fp16 `zero_()` and wrong subnormals in CPU flash attention's `exp` ([#204364](https://github.com/pytorch/pytorch/pull/204364), [#197785](https://github.com/pytorch/pytorch/pull/197785))
+- Fix wrong results from the first parallel unary op (`sqrt`, `cos`, `exp`, ...) in a process, caused by a race in oneMKL initialization ([#207399](https://github.com/pytorch/pytorch/pull/207399))
 ### performance
 ### docs
 ### devs
-- Fix `Vectorized<Half>::zero_mask()` and `Vectorized<BFloat16>::zero_mask()` on AVX2 returning two bits per element instead of one ([#202480](https://github.com/pytorch/pytorch/pull/202480))
+- Fix AVX2 `Vectorized<Half/BFloat16>::zero_mask()` ([#202480](https://github.com/pytorch/pytorch/pull/202480))
 ### not user facing
 ### security
