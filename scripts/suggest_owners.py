@@ -4,8 +4,9 @@
 Owners come from pytorch/pytorch's CODEOWNERS: every PR in a worksheet is
 mapped to the files it changed (from the version's commitlist.csv), each file
 is matched against CODEOWNERS with GitHub's last-match-wins rule, and the
-handles that own the most PRs in the area are suggested. Areas whose PRs touch
-no owned path fall back to the people who most often approved those PRs.
+handles that own the most PRs in the area are suggested. Where CODEOWNERS
+covers less than half of an area's PRs, the people who approved the most of
+them are added.
 
 Usage:
     python3 scripts/suggest_owners.py 2.16.0 --pytorch-repo ../pytorch
@@ -23,7 +24,7 @@ from pathlib import Path
 
 PR_LINK = re.compile(r"github\.com/pytorch/pytorch/pull/(\d+)")
 PR_SHORT = re.compile(r"(?<![\w/])#(\d{4,7})\b")
-BOT_HANDLES = {"pytorchbot", "pytorchmergebot", "facebook-github-bot", "pytorch-bot"}
+BOT_HANDLES = {"pytorchbot", "pytorchmergebot", "facebook-github-bot", "pytorch-bot", "pytorchgreenlight", "github-actions"}
 
 
 @dataclass
@@ -120,10 +121,13 @@ def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top:
             approvers.update(
                 a for a in (row.get(f"accepter_{i}") for i in (1, 2, 3)) if a and a not in BOT_HANDLES and a != "None"
             )
-        if owned:
-            source, ranked = "CODEOWNERS", owned.most_common(top)
-        else:
-            source, ranked = "approvers", approvers.most_common(top)
+        # CODEOWNERS leaves many paths unowned (for example most of
+        # torch/_dynamo), so when it covers under half the area's PRs, add the
+        # people who approved the most of them.
+        ranked = [(h, n, "CODEOWNERS") for h, n in owned.most_common(top)]
+        if covered * 2 < len(prs) or not ranked:
+            extra = [(h, n, "approver") for h, n in approvers.most_common(top + 2) if h not in owned]
+            ranked += extra[: max(2, top - len(ranked))]
         results.append(
             {
                 "area": area,
@@ -131,8 +135,7 @@ def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top:
                 "worksheet": str(ws.relative_to(version_dir.parent)),
                 "prs": len(prs),
                 "prs_with_codeowners": covered,
-                "source": source if ranked else "none",
-                "owners": [{"handle": h, "prs": n} for h, n in ranked],
+                "owners": [{"handle": h, "prs": n, "source": src} for h, n, src in ranked],
             }
         )
     return results
@@ -140,12 +143,14 @@ def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top:
 
 def to_markdown(results: list[dict]) -> str:
     lines = [
-        "| Area | Status | PRs | Suggested owners | Source |",
+        "| Area | Status | PRs | CODEOWNERS coverage | Suggested owners |",
         "|---|---|---|---|---|",
     ]
     for r in results:
-        owners = ", ".join(f"@{o['handle']} ({o['prs']})" for o in r["owners"]) or "**no owner found**"
-        lines.append(f"| `{r['area']}` | {r['status']} | {r['prs']} | {owners} | {r['source']} |")
+        owners = ", ".join(
+            f"@{o['handle']} ({o['prs']}{'' if o['source'] == 'CODEOWNERS' else ' approved'})" for o in r["owners"]
+        ) or "**no owner found**"
+        lines.append(f"| `{r['area']}` | {r['status']} | {r['prs']} | {r['prs_with_codeowners']}/{r['prs']} | {owners} |")
     return "\n".join(lines) + "\n"
 
 
