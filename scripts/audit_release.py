@@ -71,15 +71,15 @@ def allowlist_additions(repo: Path, base: str, release: str) -> dict[str, list[t
 def bc_candidates(commitlist: Path, cache: Path) -> list[dict]:
     csv.field_size_limit(sys.maxsize)
     data = json.loads(cache.read_text())
-    out = []
+    out = {}
     with commitlist.open() as f:
         for row in csv.DictReader(f):
             labels = set((data.get(row["commit_hash"]) or {}).get("labels") or [])
             hit = labels & BC_LABELS
             if hit:
                 pr = (row.get("pr_link") or "").rsplit("/", 1)[-1]
-                out.append({"pr": pr, "title": row["title"], "category": row["category"], "labels": sorted(hit)})
-    return out
+                out[pr] = {"pr": pr, "title": row["title"], "category": row["category"], "labels": sorted(hit)}
+    return list(out.values())
 
 
 def worksheet_sections(version_dir: Path) -> dict[str, list[tuple[str, str]]]:
@@ -94,8 +94,10 @@ def worksheet_sections(version_dir: Path) -> dict[str, list[tuple[str, str]]]:
             if m:
                 section = m.group(1).lower()
                 continue
-            for pr in PR_REF.findall(line):
-                where.setdefault(pr, []).append((area, section))
+            for pr in set(PR_REF.findall(line)):
+                places = where.setdefault(pr, [])
+                if (area, section) not in places:
+                    places.append((area, section))
     return where
 
 
