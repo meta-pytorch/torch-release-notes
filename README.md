@@ -14,9 +14,26 @@ The file structure is as follows:
 - LICENSE
 - README.md   (this file)
 
-For those editing release notes, you can use the Claude skill `gen-release-notes` to complete an individual worksheet.
+Starting with 2.16, the release-notes owner drafts the whole release with the
+Claude skill `draft-release-notes` (`/draft-release-notes 2.16.0`). It
+generates the commit list, drafts every area's worksheet into `<version>/todo/`,
+adds cherry-picks, runs the API and BC audits (`<version>/AUDIT.md`), suggests
+owners from pytorch/pytorch's CODEOWNERS (`<version>/REVIEW.md`), proposes
+Highlights, and generates `final.md`.
 
-For the release manager, the runbook is located [here](https://docs.google.com/document/d/1sb1XuMOUf5gj-7GEp_bId5VP47pqHXCw796iogPFuGM/edit?tab=t.0). The scripts for generating all the relevant artifacts are in https://github.com/pytorch/pytorch/tree/main/scripts/release_notes, or you can try using the `gen-commitlist` Claude skill.
+For those reviewing release notes: open your area's worksheet in
+`<version>/todo/`, fix it, resolve the `<!-- REVIEW: ... -->` comments, move it
+to `<version>/done/`, and open a pull request. Don't edit `final.md`; it is
+regenerated from the worksheets with
+`python merge.py -d <version>/todo -d <version>/done -o <version>/final.md`
+and checked with `python3 scripts/check_notes.py <version>`.
+
+The single-step skills (`gen-commitlist`, `gen-release-notes`,
+`categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`) still
+work on their own. The scripts for generating the commit list are in
+https://github.com/pytorch/pytorch/tree/main/scripts/release_notes. The older
+manual runbook is
+[here](https://docs.google.com/document/d/1sb1XuMOUf5gj-7GEp_bId5VP47pqHXCw796iogPFuGM/edit?tab=t.0).
 
 ## Audit release-branch coverage
 

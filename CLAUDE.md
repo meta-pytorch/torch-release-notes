@@ -11,7 +11,17 @@ This repo tracks release notes worksheets for each PyTorch release.
   done/              # completed worksheets
     result_<area>.md
   miscategorized.md  # PRs that were put in the wrong area
+  cherrypicks.md     # log of release-branch commits and where each went
+  highlights.md      # Highlights section; merge.py puts it in final.md
+  AUDIT.md           # API allowlist and BC-linter audit (scripts/audit_release.py)
+  REVIEW.md          # review guide and suggested owners per area
+  final.md           # generated; never hand-edit
 final_template.md    # template for the merged final release notes
-merge.py             # script to merge all done/ files into final notes
+merge.py             # merges worksheets (-d todo -d done) into final.md
+scripts/             # prefetch, split/merge, audit, owner, and check helpers
 ```
+
+`todo/` holds drafted worksheets no owner has reviewed yet; `done/` holds
+owner-reviewed ones. Both are published. Fix content in the worksheets and
+regenerate `final.md` with merge.py.
 

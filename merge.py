@@ -11,10 +11,15 @@ def get_arg_parser():
     parser = argparse.ArgumentParser(
         prog='merge',
         description='Merges a directory of results .md files into a single .md file')
-    parser.add_argument('-d', '--dir', required=True)
+    parser.add_argument('-d', '--dir', required=True, action='append',
+                        help='directory of result_*.md worksheets; repeat to merge '
+                             'several (e.g. -d 2.16.0/todo -d 2.16.0/done)')
     parser.add_argument('-o', '--output', required=True)
     parser.add_argument('-v', '--version', default=None,
                         help='release version for the title (default: inferred from --dir)')
+    parser.add_argument('--short-links', action='store_true',
+                        help='write PR links as #N, which GitHub renders as links; '
+                             'use for the published release body, which has a size limit')
     return parser
 
 
@@ -279,27 +284,39 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
 
 
 def main(args):
-    md_pattern = os.path.join(args.dir, "result_*.md")
-    md_filenames = glob.glob(md_pattern)
     per_module_commits = {}
-    for md_filename in md_filenames:
-        with open(md_filename, 'r') as f:
-            md_text = f.read()
-        module_name, commit_info = parse_result_md(md_text)
-        per_module_commits[module_name] = commit_info
+    module_source = {}
+    for worksheet_dir in args.dir:
+        for md_filename in sorted(glob.glob(os.path.join(worksheet_dir, "result_*.md"))):
+            with open(md_filename, 'r') as f:
+                md_text = f.read()
+            module_name, commit_info = parse_result_md(md_text)
+            # an area must live in exactly one directory (todo/ and done/ are
+            # disjoint), otherwise one copy would silently replace the other
+            assert module_name not in per_module_commits, (
+                f"area {module_name} appears in both {module_source[module_name]} and {md_filename}")
+            per_module_commits[module_name] = commit_info
+            module_source[module_name] = md_filename
     per_category_commits = sort_commits_by_category(per_module_commits)
+    version_dir = os.path.dirname(os.path.normpath(args.dir[0]))
     # infer the version (e.g. "2.13.0") from the parent dir of the worksheets,
     # unless overridden explicitly
     version = args.version
     if version is None:
-        version = os.path.basename(os.path.dirname(os.path.normpath(args.dir))) or "X.x.x"
+        version = os.path.basename(version_dir) or "X.x.x"
     # highlights live in <version dir>/highlights.md so regenerating keeps them
-    highlights_path = os.path.join(os.path.dirname(os.path.normpath(args.dir)), "highlights.md")
+    highlights_path = os.path.join(version_dir, "highlights.md")
     highlights = "TODO"
     if os.path.exists(highlights_path):
         with open(highlights_path, 'r') as f:
             highlights = f.read().strip()
     write_output(per_category_commits, args.output, version, highlights)
+    if args.short_links:
+        with open(args.output) as f:
+            text = f.read()
+        text = re.sub(r'\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)', r'#\1', text)
+        with open(args.output, 'w') as f:
+            f.write(text)
 
 
 if __name__ == "__main__":
