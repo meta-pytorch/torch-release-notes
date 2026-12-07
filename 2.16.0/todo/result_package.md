@@ -32,10 +32,6 @@ security. Everything except "not user facing" is published.
 ### devs
 ### Untopiced
 ### not user facing
-- [Testcase Refactoring][package] Add GENERIC hw_classification to test_dependency_hooks.py ([#201288](https://github.com/pytorch/pytorch/pull/201288))
-- [Testcase Refactoring] Add hw_classification to test/package/test_importer.py ([#200387](https://github.com/pytorch/pytorch/pull/200387))
-- Promote compiler frontend and compatibility test skips ([#203628](https://github.com/pytorch/pytorch/pull/203628))
-- [Testcase Refactoring] Add hardware classification to glob group tests ([#202519](https://github.com/pytorch/pytorch/pull/202519))
-- [Testcase Refactoring] [package] Annotate TestDiGraph with HardwareClassification.GENERIC ([#202711](https://github.com/pytorch/pytorch/pull/202711))
-- [Testcase Refactoring][package] Add GENERIC hw_classification to dependency API tests ([#203005](https://github.com/pytorch/pytorch/pull/203005))
+- Add hardware classification to `torch.package` tests ([#200387](https://github.com/pytorch/pytorch/pull/200387), [#201288](https://github.com/pytorch/pytorch/pull/201288), [#202519](https://github.com/pytorch/pytorch/pull/202519), [#202711](https://github.com/pytorch/pytorch/pull/202711), [#203005](https://github.com/pytorch/pytorch/pull/203005))
+- Collect existing compiler frontend and compatibility test skip conditions at test collection time ([#203628](https://github.com/pytorch/pytorch/pull/203628))
 ### security

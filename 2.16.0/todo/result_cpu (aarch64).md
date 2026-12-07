@@ -26,13 +26,17 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
-- [caffe2/layer_norm] Match AVX2 numerics on NEON in moments and bf16/half output (#204869) ([#204869](https://github.com/pytorch/pytorch/pull/204869))
+- Make the CPU `layer_norm` forward (and the mean and variance computation of `group_norm`) on aarch64 NEON give the same results as on x86 AVX2. On NEON, long rows also get about 10-20% faster, while rows shorter than about 64 elements get slower ([#204869](https://github.com/pytorch/pytorch/pull/204869))
 ### bug fixes
-- [CPU] Accumulate segment_reduce in opmath type ([#204079](https://github.com/pytorch/pytorch/pull/204079))
-- Run the vec_test_all_types tests in CI and fix fused multiply-add for Half and BFloat16 ([#204074](https://github.com/pytorch/pytorch/pull/204074))
+- Fix `torch.segment_reduce` losing precision for float16 and bfloat16 inputs on CPU and CUDA by accumulating in float; for example, summing 4096 float16 ones returned 2048 ([#204079](https://github.com/pytorch/pytorch/pull/204079))
+- Fix vectorized fused multiply-add for float16 and bfloat16 on CPU, which rounded the product before the add on several builds (aarch64 NEON and SVE, x86 without AVX2, and `fmsub`/`fnmadd`/`fnmsub` on AVX2 and AVX-512). This can change the last bit of results of ops such as float16/bfloat16 `torch.add` and `torch.sub` with `alpha` ([#204074](https://github.com/pytorch/pytorch/pull/204074))
+- Fix BF16 `reciprocal` and BF16/Half `rsqrt` on AArch64 CPUs being more than 1 ULP off and disagreeing with `1 / x`; both now compute in fp32 and round once, as on x86 AVX2, so some results change by up to about 1 ULP and the SVE128 paths are somewhat slower ([#203940](https://github.com/pytorch/pytorch/pull/203940))
 ### performance
+- Speed up `float64` vectorized CPU kernels on AArch64 with SVE fused multiply-add for `Vectorized<double>` and NEON `double` <-> `int64_t` conversions ([#200724](https://github.com/pytorch/pytorch/pull/200724), [#200730](https://github.com/pytorch/pytorch/pull/200730))
+  <!-- REVIEW: neither PR includes benchmark numbers; confirm these merit a performance entry. -->
 ### docs
 ### devs
-### Untopiced
+- Add `VecBool<T>` to the CPU `Vectorized` library; on SVE builds, comparisons now return an SVE predicate (`svbool_t`) instead of a `Vectorized<T>` mask, which affects custom kernels that use `Vectorized` comparisons on SVE ([#202420](https://github.com/pytorch/pytorch/pull/202420))
+  <!-- REVIEW: Check whether out-of-tree kernels that use `Vectorized` comparisons on SVE need a migration note. -->
 ### not user facing
 ### security

@@ -32,5 +32,5 @@ security. Everything except "not user facing" is published.
 ### devs
 ### Untopiced
 ### not user facing
-- [Test] Make host memory stats tests order-independent ([#200264](https://github.com/pytorch/pytorch/pull/200264))
+- Make host memory stats tests order-independent ([#200264](https://github.com/pytorch/pytorch/pull/200264))
 ### security

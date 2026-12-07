@@ -32,5 +32,5 @@ security. Everything except "not user facing" is published.
 ### devs
 ### Untopiced
 ### not user facing
-- [XPU] Don't run the CP ring-attention SDPA test on a backend CP cannot intercept ([#205442](https://github.com/pytorch/pytorch/pull/205442))
+- Skip the ring-attention SDPA test on XPU devices that have no fused attention backend context parallel can intercept ([#205442](https://github.com/pytorch/pytorch/pull/205442))
 ### security

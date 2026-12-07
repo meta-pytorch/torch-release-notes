@@ -27,13 +27,13 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
+- Fix `torch.onnx.export(..., dynamo=True)` producing invalid ONNX models for int32 quantization: int32 `quantize_per_tensor`/`quantize_per_channel` now export as basic ops instead of a `QuantizeLinear` that outputs int32, and narrowed `quant_min`/`quant_max` ranges on other dtypes are now clipped instead of ignored ([#200180](https://github.com/pytorch/pytorch/pull/200180))
+- Fix `torch.onnx.export(..., dynamo=True, verbose=True)` raising `UnicodeEncodeError` on terminals without UTF-8 encoding (such as `cp1252`); progress messages now use `[OK]` and `[FAIL]` markers ([#199522](https://github.com/pytorch/pytorch/pull/199522))
+- Fix boolean `add` exporting as an invalid ONNX graph; it now exports as `Or` ([#203941](https://github.com/pytorch/pytorch/pull/203941))
 ### performance
 ### docs
 ### devs
 ### Untopiced
-- [ONNX] Export int32 quantization as valid ops instead of invalid QuantizeLinear ([#200180](https://github.com/pytorch/pytorch/pull/200180))
-- [ONNX] Use ASCII markers for export progress output ([#199522](https://github.com/pytorch/pytorch/pull/199522))
-- [ONNX] Remove in-tree aten_add so bool add exports as Or ([#203941](https://github.com/pytorch/pytorch/pull/203941))
 ### not user facing
-- [Testcase Refactoring] Add proper hw_classification to test_ops ([#195125](https://github.com/pytorch/pytorch/pull/195125))
+- Add hardware classification to the ONNX torchlib op tests ([#195125](https://github.com/pytorch/pytorch/pull/195125))
 ### security

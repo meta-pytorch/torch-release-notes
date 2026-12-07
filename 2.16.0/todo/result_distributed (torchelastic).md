@@ -26,11 +26,16 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
+- Make the elastic agent's exit-barrier timeout (previously fixed at 300 s) configurable through `TORCH_ELASTIC_EXIT_BARRIER_TIMEOUT`, `torchrun --exit-barrier-timeout` and `LaunchConfig(exit_barrier_timeout=...)` ([#195543](https://github.com/pytorch/pytorch/pull/195543))
+- Assign elastic rendezvous ranks in natural node-address order (`node2` before `node10`) instead of lexicographic order, so rank order follows node order on hosts whose names are not zero-padded ([#194186](https://github.com/pytorch/pytorch/pull/194186))
+  <!-- REVIEW: label `release notes: distributed (torchelastic)`; changes rank assignment for mixed-width host names, owner may consider bc breaking -->
 ### bug fixes
+- Fix the elastic agent ignoring the configured `shutdown_timeout`, and falling back to 30 s, when it stops workers after a failure or during a restart ([#192815](https://github.com/pytorch/pytorch/pull/192815))
 ### performance
 ### docs
+- Nest the `torch.mtia.memory` and `torch.mtia.mtia_graph` API pages under `torch.mtia` in the docs sidebar ([#201403](https://github.com/pytorch/pytorch/pull/201403))
+  <!-- REVIEW: this is an MTIA docs change labeled `release notes: distributed (torchelastic)`; there is no MTIA worksheet, so decide whether to publish it here, move it, or drop it as not user facing. -->
+- Fix torchrun and elastic docs and docstrings to match current APIs, rewrite the elastic customization guide with runnable examples, and document `TORCHELASTIC_UNINTERRUPTIBLE_STATE_TIMEOUT` ([#200872](https://github.com/pytorch/pytorch/pull/200872))
 ### devs
-### Untopiced
-- [docs] Move torch.mtia submodule pages under mtia/ and nest them in the sidebar ([#201403](https://github.com/pytorch/pytorch/pull/201403))
 ### not user facing
 ### security

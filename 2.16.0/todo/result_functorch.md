@@ -29,10 +29,10 @@ security. Everything except "not user facing" is published.
 ### bug fixes
 ### performance
 ### docs
+- Add API docs for the prototype stateless RNG module `torch.func._random` ([#205151](https://github.com/pytorch/pytorch/pull/205151))
 ### devs
-### Untopiced
 ### not user facing
-- [functorch][dim] Refactor test_constraints to use instantiate_device_type_tests for multi-device compatibility ([#189848](https://github.com/pytorch/pytorch/pull/189848))
-- [Testcase Refactoring][functorch] Add hw_classification annotation to test_vmap_registrations.py ([#198127](https://github.com/pytorch/pytorch/pull/198127))
-- [Testcase Refactoring][functorch][dim] Refactor test_getsetitem to use instantiate_device_type_tests for multi-device compatibility ([#189647](https://github.com/pytorch/pytorch/pull/189647))
+- Refactor `test_constraints` to use `instantiate_device_type_tests` ([#189848](https://github.com/pytorch/pytorch/pull/189848))
+- Add hardware classification to `test_vmap_registrations.py` ([#198127](https://github.com/pytorch/pytorch/pull/198127))
+- Refactor functorch.dim `test_getsetitem` to use `instantiate_device_type_tests` ([#189647](https://github.com/pytorch/pytorch/pull/189647))
 ### security

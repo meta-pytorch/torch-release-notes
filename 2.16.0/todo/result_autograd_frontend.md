@@ -25,15 +25,25 @@ security. Everything except "not user facing" is published.
 ### bc breaking
 ### deprecation
 ### new features
-- [autograd] Add disallow_implicit_grad_accumulation to backward ([#203413](https://github.com/pytorch/pytorch/pull/203413))
+- Add a `disallow_implicit_grad_accumulation` keyword argument to `Tensor.backward`, `torch.autograd.backward` and `torch.autograd.grad` ([#203413](https://github.com/pytorch/pytorch/pull/203413))
+
+  When a tensor feeds more than one differentiable operation, autograd silently sums the gradients of its uses. With `disallow_implicit_grad_accumulation=True`, backward raises a `RuntimeError` at that sum instead. The error names the tensor (op, output index, shape and dtype, or a leaf's shape and dtype) and the node that produced the second gradient; under anomaly mode it also prints that node's forward traceback. Use it to find where gradients are combined, for example to control the precision of the accumulation. The new "Disallowing implicit gradient accumulation" section of the autograd mechanics notes shows how to do the accumulation explicitly. Compiled autograd does not support the flag and raises `NotImplementedError`.
+
+  ```python
+  >>> y = torch.ones(2, requires_grad=True)
+  >>> (y * y).sum().backward(disallow_implicit_grad_accumulation=True)
+  RuntimeError: Gradients would be summed implicitly into a leaf tensor of shape [2] and dtype Float: it already received a gradient, and MulBackward0 produced another. ...
+  ```
 ### improvements
+- Accept any `Mapping` of tensors, including an `OrderedDict` such as a `state_dict`, as `inputs` to `torch.autograd.grad`, `torch.autograd.backward` and `Tensor.backward`; `torch.autograd.grad` returns an `OrderedDict` for `OrderedDict` inputs and a `dict` otherwise. Previously only a plain `dict` was accepted ([#178500](https://github.com/pytorch/pytorch/pull/178500))
+- Make `torch.utils.checkpoint` device-agnostic: it resolves the default device through `DefaultDeviceType` instead of assuming `"cuda"`, so out-of-tree `privateuse1` backends no longer need to patch its internals ([#196951](https://github.com/pytorch/pytorch/pull/196951))
+  <!-- REVIEW: public `torch.utils.checkpoint` behavior for PrivateUse1 backends; 2.15 placed checkpoint under Autograd -->
 ### bug fixes
 ### performance
+- Make `mean` backward faster and use less memory by dividing the gradient before broadcasting it; the gradient `mean` sends upstream is now an expanded (stride-0) view, as with `sum` ([#202976](https://github.com/pytorch/pytorch/pull/202976))
+- Reduce the overhead of reading and writing autograd thread-local state ([#201876](https://github.com/pytorch/pytorch/pull/201876))
+  <!-- REVIEW: changes c10 AutogradState TLS, no release notes label; REVIEW: the PR also makes torch.inference_mode stop clearing the active torch.utils.checkpoint.GraphExecGroup, check whether that deserves a note -->
 ### docs
 ### devs
-### Untopiced
-- [autograd] Support Mapping and OrderedDict inputs for autograd.grad and autograd.backward ([#178500](https://github.com/pytorch/pytorch/pull/178500))
 ### not user facing
-- [native-dsl] Use `has_torch_function` in place of `check_has_torch_function` in `const_data_ptr` ([#199781](https://github.com/pytorch/pytorch/pull/199781))
-- Optimize mean backward by dividing before expansion ([#202976](https://github.com/pytorch/pytorch/pull/202976))
 ### security

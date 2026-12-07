@@ -23,64 +23,99 @@ security. Everything except "not user facing" is published.
 
 ## nn_frontend
 ### bc breaking
-- [safe_conv] CPU and CUDA pooling: migrate 190 conversions (#201921) ([#201921](https://github.com/pytorch/pytorch/pull/201921))
-- [varlen] Propagate gradients through the returned lse ([#206399](https://github.com/pytorch/pytorch/pull/206399))
-- Use torch.finfo(dtype).eps as F.normalize's default eps ([#204410](https://github.com/pytorch/pytorch/pull/204410))
+- `F.interpolate` on CPU now returns a channels-last output for single-image `uint8` views that are channels-last except for the batch stride, such as `hwc.permute(2, 0, 1)[None]` ([#205662](https://github.com/pytorch/pytorch/pull/205662))
+
+  This affects `bilinear`, `bicubic` and `lanczos` modes, with and without `antialias`, on CPU `uint8` inputs of shape `(1, C, H, W)`. These views used to be detected as contiguous, so they took the slow path and produced a contiguous (NCHW) output. They now take the fast AVX2/NEON path, which is several times faster, and the output is channels-last. Output values and shapes are unchanged; float inputs and other devices are unaffected. Code that calls `.view()` on the output or otherwise relies on its strides should call `.contiguous()` on it.
+
+  Version 2.15:
+  ```python
+  >>> hwc = torch.randint(0, 256, (64, 48, 3), dtype=torch.uint8)
+  >>> y = F.interpolate(hwc.permute(2, 0, 1)[None], size=(32, 24), mode="bilinear", antialias=True)
+  >>> y.stride(), y.is_contiguous()
+  ((2304, 768, 24, 1), True)
+  ```
+
+  Version 2.16:
+  ```python
+  >>> y = F.interpolate(hwc.permute(2, 0, 1)[None], size=(32, 24), mode="bilinear", antialias=True)
+  >>> y.stride(), y.is_contiguous(memory_format=torch.channels_last)
+  ((2304, 1, 72, 3), True)
+  >>> y.contiguous().stride()  # restores the 2.15 layout
+  (2304, 768, 24, 1)
+  ```
+  <!-- REVIEW: the PR author calls this a layout-only change; confirm it belongs in bc breaking rather than performance. -->
+- The log-sum-exp returned by `torch.nn.attention.varlen.varlen_attn(..., return_aux=AuxRequest(lse=True))` is now differentiable ([#206399](https://github.com/pytorch/pytorch/pull/206399))
+
+  Previously the returned lse never required grad, and its gradient was silently ignored, so losses that used the lse got wrong gradients for `q` and `k`. The lse now requires grad when the inputs do. Only the FA4 flash attention implementation can backpropagate through it. On the FA2 or cuDNN backends, a gradient that reaches the lse raises `NotImplementedError: Backpropagating through the lse returned by varlen_attn requires the FA4 flash attention implementation ...` (FA2) or `... is not supported by the cuDNN backend, which was selected ...` (cuDNN). To fix it, call `torch.nn.attention.activate_flash_attention_impl("FA4")` and enable `SDPBackend.FLASH_ATTENTION`, or use `flex_attention`. When FA4 is active and the lse is returned with grad enabled, Flash is now preferred over cuDNN by default; an explicit `sdpa_kernel(..., set_priority=True)` order still wins. Code that keeps the lse only for logging or inspection should call `lse.detach()`. This is required when a zero gradient reaches the lse even though the loss does not use it: when the lse is returned from a `torch.compile` region, or under reentrant activation checkpointing.
+
+  Version 2.15:
+  ```python
+  out, aux = varlen_attn(q, k, v, cu_seq_q, cu_seq_k, max_q, max_k, return_aux=AuxRequest(lse=True))
+  (out.sum() + aux.lse.sum()).backward()  # lse gradient silently dropped; q.grad and k.grad are wrong
+  ```
+
+  Version 2.16:
+  ```python
+  out, aux = varlen_attn(q, k, v, cu_seq_q, cu_seq_k, max_q, max_k, return_aux=AuxRequest(lse=True))
+  (out.sum() + aux.lse.sum()).backward()  # correct with FA4; NotImplementedError on FA2 or cuDNN
+
+  # If the lse does not feed the loss:
+  lse = aux.lse.detach()
+  ```
+  <!-- REVIEW: needs a CUDA GPU with FA2/cuDNN/FA4; the example was not run, and the error text was taken from the merged diff. -->
+- `adaptive_avg_pool2d` input validation errors now raise `ValueError` instead of `RuntimeError`, in eager, meta and decomposition paths alike, e.g. `ValueError: adaptive_avg_pool2d: elements of output_size must be greater than or equal to 0 but received {-1, 2}`; code that catches `RuntimeError` should catch `ValueError` ([#195550](https://github.com/pytorch/pytorch/pull/195550))
+  <!-- REVIEW: label `release notes: nn`; verified RuntimeError on 2.15.0 and ValueError on the 2.16 RC for empty input and negative output_size; REVIEW: owner decides bc breaking vs improvements, 2.15 put similar NotImplementedError changes in bug fixes -->
 ### deprecation
 ### new features
+- Add an `"inter-area"` mode to `F.interpolate` on CPU that matches OpenCV's `INTER_AREA` resize, about 4x faster than OpenCV for uint8 downscaling with AVX2/NEON ([#205844](https://github.com/pytorch/pytorch/pull/205844))
 ### improvements
+- Add a deterministic CUDA backward for non-antialiased 2-D bilinear `F.interpolate`. With `torch.use_deterministic_algorithms(True)` it runs at about the speed of the default kernel, instead of a much slower decomposition ([#197714](https://github.com/pytorch/pytorch/pull/197714))
+- Support CUDA `CTCLoss` backward under `torch.use_deterministic_algorithms(True)`, which used to raise. With `warn_only=True`, it now runs the slower deterministic kernel instead of warning ([#201617](https://github.com/pytorch/pytorch/pull/201617))
+- Allow `flex_attention` on PrivateUse1 devices; compiling it requires the backend to register Inductor Triton codegen ([#201098](https://github.com/pytorch/pytorch/pull/201098))
+- Support `bicubic` mode for 5-D input in `F.grid_sample` on XPU ([#198623](https://github.com/pytorch/pytorch/pull/198623))
+- Accept a sequence of dims for `dim` in the `F.normalize` type stub ([#200212](https://github.com/pytorch/pytorch/pull/200212))
+- Raise `Expected all tensors to be on the same device` when convolution input and weight or bias are on different devices, instead of a `NotImplementedError` about a missing kernel ([#200035](https://github.com/pytorch/pytorch/pull/200035))
 ### bug fixes
-- Fix CPU separable interpolation when the output width is 1 ([#204534](https://github.com/pytorch/pytorch/pull/204534))
+- Fix CPU `F.interpolate` returning the first output row for every row when the output width is 1 (`bilinear`, `bicubic` and `lanczos` with `antialias=True`, and `uint8` without it), and an internal assert or out-of-bounds write when the AVX2 `uint8` kernel resizes a 3-channel image to a single pixel ([#204534](https://github.com/pytorch/pytorch/pull/204534))
+- Fix `huber_loss` backward raising `RuntimeError: Found dtype Double but expected Float` (or similar) when `input` and `target` have different dtypes ([#192027](https://github.com/pytorch/pytorch/pull/192027))
+- Fix heap corruption in `rrelu_with_noise` on CPU with an `out=` tensor smaller than the input or an expanded `noise`, and silently dropped `noise` writes on CUDA with a non-contiguous `noise`. Both kinds of `noise` now raise an error ([#196087](https://github.com/pytorch/pytorch/pull/196087), [#196088](https://github.com/pytorch/pytorch/pull/196088))
+- Fix `mse_loss` and `smooth_l1_loss` with `reduction="mean"` or `"sum"` returning a scalar that holds the full elementwise loss buffer in its storage ([#199823](https://github.com/pytorch/pytorch/pull/199823), [#200894](https://github.com/pytorch/pytorch/pull/200894))
+- Fix pickling of `torch.nn.attention.SDPBackend` ([#200977](https://github.com/pytorch/pytorch/pull/200977))
+- Fix a segfault in memory-efficient `scaled_dot_product_attention` backward with dropout when the forward ran in a CUDA graph and the backward did not, as with `torch.compile(mode="reduce-overhead")` ([#201128](https://github.com/pytorch/pytorch/pull/201128))
+- Fix `nan` or zero weight and bias gradients from CUDA `layer_norm` and `rms_norm` with `float16`/`bfloat16` inputs of more than 65,536 rows ([#201867](https://github.com/pytorch/pytorch/pull/201867))
+- Fix `LayerNorm` on CUDA and ROCm returning small non-zero values instead of 0 for constant input rows ([#205793](https://github.com/pytorch/pytorch/pull/205793))
+- Fix cuDNN `CTCLoss` returning wrong, run-to-run varying losses for non-contiguous `log_probs` and leaving parts of the gradient uninitialized ([#203097](https://github.com/pytorch/pytorch/pull/203097))
+- Fix wrong `q` gradients from cuDNN `varlen_attn` backward when `q` is a view into a fused QKV tensor ([#205562](https://github.com/pytorch/pytorch/pull/205562))
+- Fix memory access faults and wrong results in `grid_sample` backward (and bicubic forward) on very large inputs that need 64-bit indexing on CUDA and ROCm ([#204493](https://github.com/pytorch/pytorch/pull/204493))
+- Fix `hipErrorInvalidConfiguration` in nearest `F.interpolate` 2-D backward on large inputs on ROCm ([#198196](https://github.com/pytorch/pytorch/pull/198196))
+- Fix misaligned-address errors in `scaled_dot_product_attention` on CUDA when q/k/v rows are not 16-byte aligned, by skipping the flash and cuDNN backends for such inputs ([#199304](https://github.com/pytorch/pytorch/pull/199304))
+- Fix `binary_cross_entropy_with_logits` returning a zero gradient for large positive logits (for example `37.43` with target `1`) ([#202129](https://github.com/pytorch/pytorch/pull/202129))
+  <!-- REVIEW: release notes: nn; fixes #195677; checked on 2.15.0 (0.0) and the 2.16.0 RC (-5.55e-17) -->
+- Allow `adaptive_avg_pool3d` on inputs with zero channels (it returns an empty output, as `adaptive_avg_pool2d` already did), fix the CUDA 3D forward reading out of bounds for a 1-element `output_size`, and check input rank and dtypes the same way on CPU, CUDA and MPS ([#202738](https://github.com/pytorch/pytorch/pull/202738))
+  <!-- REVIEW: zero-channel behavior checked on CPU with 2.15 and 2.16 -->
 ### performance
-- Faster NEON uint8 F.interpolate kernels for bilinear, bicubic, lanczos ([#205668](https://github.com/pytorch/pytorch/pull/205668))
+- Speed up CPU `uint8` `F.interpolate` with `bilinear`, `bicubic` and `lanczos` about 1.5-2.7x on Arm CPUs with dot-product instructions, such as Neoverse-V1 and V2 ([#205668](https://github.com/pytorch/pytorch/pull/205668))
+- Speed up CPU `uint8` `inter-area` `F.interpolate` for single-image channels-last views such as `hwc.permute(2, 0, 1)[None]` by sending them to the fast kernel (2x on AVX2, 6.8x on Neoverse-V2) ([#206464](https://github.com/pytorch/pytorch/pull/206464))
+- Speed up CPU `F.fold` and `F.unfold` backward by 2-19x, and allocate `F.fold` output at its own size instead of the input size ([#198123](https://github.com/pytorch/pytorch/pull/198123))
+- Speed up the CuTeDSL `rms_norm` kernels on CUDA: lower host overhead and up to about 2x faster backward ([#197008](https://github.com/pytorch/pytorch/pull/197008), [#197009](https://github.com/pytorch/pytorch/pull/197009), [#197011](https://github.com/pytorch/pytorch/pull/197011))
+  <!-- REVIEW: confirm when these CuTeDSL rms_norm overrides run (they register automatically if the CuTe DSL is installed) and whether this needs a qualifier for users. -->
+- Speed up `layer_norm` and `rms_norm` backward on CUDA and ROCm for rows of 384 or fewer elements (up to 1.95x on NVIDIA and 2.3x on MI350) ([#201782](https://github.com/pytorch/pytorch/pull/201782))
+- Speed up channels-first `upsample_bilinear2d` forward on ROCm when the output plane is small and there are many planes ([#202762](https://github.com/pytorch/pytorch/pull/202762))
+- Speed up CUDA `max_pool2d` backward by removing the separate zero-fill of the input gradient; small benchmarks on H100 show 16-28% lower latency ([#200046](https://github.com/pytorch/pytorch/pull/200046))
 ### docs
 - Document how adaptive max pooling computes its pooling regions ([#196346](https://github.com/pytorch/pytorch/pull/196346))
+- Document `torch.nn.attention.SDPBackend` and its members ([#201175](https://github.com/pytorch/pytorch/pull/201175))
+- Document parameter types for `lp_pool1d/2d/3d` and `LPPool1d/2d/3d`, `weight` in `multilabel_soft_margin_loss`, and single-element tuples in `avg_pool3d` ([#199695](https://github.com/pytorch/pytorch/pull/199695), [#205720](https://github.com/pytorch/pytorch/pull/205720), [#206165](https://github.com/pytorch/pytorch/pull/206165))
+- Correct the `grouped_mm` documentation of `bias`, `out_dtype` and supported dtypes ([#191653](https://github.com/pytorch/pytorch/pull/191653))
+- Cross-reference the logistic sigmoid APIs in the docs ([#206287](https://github.com/pytorch/pytorch/pull/206287))
 ### devs
-### Untopiced
-- [docs] Document parameter types for LP pooling APIs ([#199695](https://github.com/pytorch/pytorch/pull/199695))
-- Reject non-contiguous noise on CUDA instead of silently dropping its writes ([#196088](https://github.com/pytorch/pytorch/pull/196088))
-- [native] Share RMSNorm forward and backward kernel launchers ([#197008](https://github.com/pytorch/pytorch/pull/197008))
-- [native] Reduce RMSNorm JIT host overhead ([#197009](https://github.com/pytorch/pytorch/pull/197009))
-- [native] Optimize RMSNorm backward reduction and dispatch ([#197011](https://github.com/pytorch/pytorch/pull/197011))
-- Improve CPU Col2im speed and reduce output storage ([#198123](https://github.com/pytorch/pytorch/pull/198123))
-- [ROCm] Clamp nearest2d backward launch grid ([#198196](https://github.com/pytorch/pytorch/pull/198196))
-- Fix oversized storage for reduced MSE loss ([#199823](https://github.com/pytorch/pytorch/pull/199823))
-- Size the output of rrelu_with_noise   ([#196087](https://github.com/pytorch/pytorch/pull/196087))
-- Fix oversized storage for reduced Smooth L1 loss ([#200894](https://github.com/pytorch/pytorch/pull/200894))
-- Fix huber loss backward for mixed inputs ([#192027](https://github.com/pytorch/pytorch/pull/192027))
-- fix sdp pickling ([#200977](https://github.com/pytorch/pytorch/pull/200977))
-- [SDPA] Fix mem-efficient attention backward segfault with CUDA dropout seed/offset outside graph capture ([#201128](https://github.com/pytorch/pytorch/pull/201128))
-- Allow PrivateUse1 devices in flex attention ([#201098](https://github.com/pytorch/pytorch/pull/201098))
-- Add documentation for SDPBackend ([#201175](https://github.com/pytorch/pytorch/pull/201175))
-- [ATen] Size the layer_norm backward grad-input block to the row width (#201782) ([#201782](https://github.com/pytorch/pytorch/pull/201782))
-- [CUDA] Keep layer_norm/rms_norm huge-M gamma/beta partial sums in fp32 ([#201867](https://github.com/pytorch/pytorch/pull/201867))
-- [cuDNN] Fix CTC loss for strided log_probs and zero-initialize its gradient ([#203097](https://github.com/pytorch/pytorch/pull/203097))
-- [CUDA] Add deterministic bilinear2d backward ([#197714](https://github.com/pytorch/pytorch/pull/197714))
-- [ROCm] Launch one thread per output in the channels-first upsample_bilinear2d forward ([#202762](https://github.com/pytorch/pytorch/pull/202762))
-- [AI Codemod][Trunk Test Fixer] Restore typing_extensions Self in torch.nn.Module to fix 51 type checks (#204058) ([#204058](https://github.com/pytorch/pytorch/pull/204058))
-- [CUDA] Enable C10_LAUNCH_BOUNDS_2 on ctc_loss_log_alpha_gpu_kernel ([#195870](https://github.com/pytorch/pytorch/pull/195870))
-- [CUDA] Make native CTC loss backward deterministic ([#201617](https://github.com/pytorch/pytorch/pull/201617))
-- [cuDNN] Match Q and dQ layouts in varlen attention backward ([#205562](https://github.com/pytorch/pytorch/pull/205562))
-- Fix LayerNorm returning non-zero on constant input ([#205793](https://github.com/pytorch/pytorch/pull/205793))
-- [CUDA][ROCm] grid_sampler: keep 2D and 3D spatial offsets in the kernel's index type ([#204493](https://github.com/pytorch/pytorch/pull/204493))
-- Preserve channels-last RGB decoder views in CPU uint8 inter-area resize ([#206464](https://github.com/pytorch/pytorch/pull/206464))
 ### not user facing
-- Add ROCm-specific LSTM test for packed batch*seq above HIP max grid Y ([#195738](https://github.com/pytorch/pytorch/pull/195738))
-- [typing] Accept a sequence of dims in the F.normalize stub ([#200212](https://github.com/pytorch/pytorch/pull/200212))
-- [Test] Make common_nn.py device agnostic and enable xpu in TestNN add_test() ([#189653](https://github.com/pytorch/pytorch/pull/189653))
-- [docs] Correct grouped_mm bias, out_dtype, and dtype documentation ([#191653](https://github.com/pytorch/pytorch/pull/191653))
-- Build test_warp_softmax_64bit_indexing grad reference from device forward ([#200807](https://github.com/pytorch/pytorch/pull/200807))
-- Factor log_softmax helpers out of the CPU and CUDA kernels ([#202240](https://github.com/pytorch/pytorch/pull/202240))
-- Use fp32 tolerance for fp32 grads in test_batchnorm_nhwc_cpu ([#202210](https://github.com/pytorch/pytorch/pull/202210))
-- Enable bicubic grid_sampler_3d for XPU ([#198623](https://github.com/pytorch/pytorch/pull/198623))
-- [CI] Run test_nn with pytest-xdist inside its serial slot on CPU-only jobs ([#203349](https://github.com/pytorch/pytorch/pull/203349))
-- [test] Run the oneDNN LSTM double-backward test once, with 2 layers ([#203586](https://github.com/pytorch/pytorch/pull/203586))
-- [nn] Remove stale "remove forward" comments from ModuleList and ModuleDict ([#204996](https://github.com/pytorch/pytorch/pull/204996))
-- Document weight in multilabel_soft_margin_loss and fix "Multilabel" typo ([#205720](https://github.com/pytorch/pytorch/pull/205720))
-- [Test][XPU]Enabel XPU on TestNNDeviceType and skip known issues ([#198474](https://github.com/pytorch/pytorch/pull/198474))
-- Fix `interpolate()` dispatching some channels-last image views to the slow path ([#205662](https://github.com/pytorch/pytorch/pull/205662))
-- test_nn: Compare layer_norm huge-M gamma/beta backward against an fp64 CPU reference ([#206405](https://github.com/pytorch/pytorch/pull/206405))
-- Cross-reference the logistic sigmoid APIs in the PyTorch docs ([#206287](https://github.com/pytorch/pytorch/pull/206287))
-- Document single-element tuple support in avg_pool3d docs ([#206165](https://github.com/pytorch/pytorch/pull/206165))
-- Handle undefined gradients in compiled autograd accumulation. ([#201427](https://github.com/pytorch/pytorch/pull/201427))
+- Use the `F.normalize` dtype-aware default `eps` (`torch.finfo(dtype).eps`) ([#204410](https://github.com/pytorch/pytorch/pull/204410))
+  <!-- REVIEW: reverted on release/2.16 by #207626 (and on main), so it does not ship in 2.16; the 2.16 RC still defaults to eps=1e-12. Kept here only for traceability. -->
+- Migrate pooling overflow checks to `c10::safe_conv`; #202291 restored the old `RuntimeError: value cannot be converted to type int without overflow` message before the branch cut, so 2.16 behaves like 2.15 (verified with the RC) ([#201921](https://github.com/pytorch/pytorch/pull/201921))
+- Refactor `log_softmax` kernel helpers ([#202240](https://github.com/pytorch/pytorch/pull/202240))
+- Fix a `typing.Self` import in `torch.nn.Module` added and fixed during this release cycle ([#204058](https://github.com/pytorch/pytorch/pull/204058))
+- Remove stale comments from `ModuleList` and `ModuleDict` ([#204996](https://github.com/pytorch/pytorch/pull/204996))
+- Make `test_nn` device-agnostic and enable it on XPU ([#189653](https://github.com/pytorch/pytorch/pull/189653), [#198474](https://github.com/pytorch/pytorch/pull/198474))
+- Test fixes and test-runner changes ([#195738](https://github.com/pytorch/pytorch/pull/195738), [#200807](https://github.com/pytorch/pytorch/pull/200807), [#202210](https://github.com/pytorch/pytorch/pull/202210), [#203349](https://github.com/pytorch/pytorch/pull/203349), [#203586](https://github.com/pytorch/pytorch/pull/203586), [#206405](https://github.com/pytorch/pytorch/pull/206405))
 ### security

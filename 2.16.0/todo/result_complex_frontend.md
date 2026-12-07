@@ -26,13 +26,12 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
+- Expand the experimental support for complex tensors in `torch.compile` (enabled with `torch._functorch.config.enable_complex_wrapper=True`): support the in-place view ops `unsqueeze_`, `squeeze_`, `transpose_`, `t_` and `as_strided_`; run FFT and linear algebra ops, including their `out=` variants, on their native complex kernels; add `index_put` and `prims.rev`; and fall back to the decompositions of a tested set of ops, including `index_copy`, `index_fill` and `norm`, which were never applied before ([#203014](https://github.com/pytorch/pytorch/pull/203014), [#203007](https://github.com/pytorch/pytorch/pull/203007), [#201703](https://github.com/pytorch/pytorch/pull/201703))
 ### bug fixes
+- Fix `view_as_complex`, `complex` and `polar` with real inputs bypassing `ComplexTensor` decomposition under `WrapComplexMode` ([#204779](https://github.com/pytorch/pytorch/pull/204779))
 ### performance
+- Speed up assigning a scalar to `.real`/`.imag` of a complex tensor by avoiding a redundant scalar-to-tensor conversion ([#188973](https://github.com/pytorch/pytorch/pull/188973))
 ### docs
 ### devs
-### Untopiced
-- [complex] Decompose a tested set of ops in ComplexTensor ([#203014](https://github.com/pytorch/pytorch/pull/203014))
-- [complex] Add in-place view ops to ComplexTensor ([#203007](https://github.com/pytorch/pytorch/pull/203007))
-- [complex] Route FFT and linalg ops to interleaved kernels in ComplexTensor ([#201703](https://github.com/pytorch/pytorch/pull/201703))
 ### not user facing
 ### security

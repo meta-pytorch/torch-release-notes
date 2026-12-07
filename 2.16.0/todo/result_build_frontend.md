@@ -26,17 +26,26 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 ### improvements
-- Avoid reporting GCC for Clang builds ([#204479](https://github.com/pytorch/pytorch/pull/204479))
+- Stop reporting a spurious GCC 4.2 compiler in `torch.__config__.show()` for Clang builds ([#204479](https://github.com/pytorch/pytorch/pull/204479))
 ### bug fixes
-- [Windows] Drop the torch/lib DLL preload glob ([#202206](https://github.com/pytorch/pytorch/pull/202206))
-- [Windows] Preload bundled cuDNN DLLs from torch\lib ([#203663](https://github.com/pytorch/pytorch/pull/203663))
-- Work around GCC 16.1 ICE in GridSampler cubic tap resolution ([#204093](https://github.com/pytorch/pytorch/pull/204093))
-- [Build] Extend the ARM SVE workaround to GCC 15 before 15.3 ([#203547](https://github.com/pytorch/pytorch/pull/203547))
+- Stop preloading every DLL in `torch\lib` on `import torch` on Windows; a stray or broken DLL in that directory no longer makes the import fail. Libraries now load on demand, except the bundled cuDNN DLLs, which are still preloaded so wheels that bundle cuDNN work without cuDNN on `PATH`. The `PATH` fallback for Windows versions without `AddDllDirectory` (before Windows 8 without KB2533623) is removed ([#202206](https://github.com/pytorch/pytorch/pull/202206), [#203663](https://github.com/pytorch/pytorch/pull/203663))
+- Fix parallel builds of several C++ extensions with `build_ext -j`, which could silently produce extensions with no compiled objects and corrupt ninja's dependency log, by serializing ninja per build directory ([#192251](https://github.com/pytorch/pytorch/pull/192251))
+- Fix compiler crashes (internal compiler errors) when building from source with GCC 15.1 and 15.2 on AArch64 with SVE, and with GCC 16.1 ([#203547](https://github.com/pytorch/pytorch/pull/203547), [#204093](https://github.com/pytorch/pytorch/pull/204093))
+- Fix building from source on systems that use the musl C library ([#203668](https://github.com/pytorch/pytorch/pull/203668))
+- Fix the CMake error `set given invalid arguments: FORCE specified without CACHE` when configuring with `USE_ITT=ON` and ITT is not found ([#205118](https://github.com/pytorch/pytorch/pull/205118))
+- Re-enable FBGEMM in Windows x64 builds, which had been silently disabled because CMake reports the processor as `AMD64`. Windows now supports the `x86` and `fbgemm` quantized engines again, and the default quantized engine is `x86`, matching Linux; torchvision's pretrained quantized models load again. Also fix MSVC AVX flag detection ([#198490](https://github.com/pytorch/pytorch/pull/198490))
+  <!-- REVIEW: I could not verify this on Windows. Check that the 2.16 Windows wheels report ['onednn', 'x86', 'fbgemm'] in torch.backends.quantized.supported_engines. -->
 ### performance
 ### docs
 ### devs
-### Untopiced
-- Serialize ninja per build directory instead of splitting it ([#192251](https://github.com/pytorch/pytorch/pull/192251))
+- Build NCCL EP by default when building with CUDA and NCCL, which enables the NCCL EP based token-switch support; set `USE_NCCL_EP=OFF` to opt out ([#204363](https://github.com/pytorch/pytorch/pull/204363))
+  <!-- REVIEW: check how to name TokenSwitchNCCL for OSS users, and whether it needs its own entry in a distributed worksheet. -->
+- Support NNPACK builds without network access: set `PYTHON_SIX_SOURCE_DIR` to a local copy of the `six` package so that PeachPy does not download it ([#188263](https://github.com/pytorch/pytorch/pull/188263))
+- Fix `import torch` failing with a misleading dlopen error, and `torch.utils.cmake_prefix_path` pointing at the source tree, in redirect-mode editable installs (scikit-build-core) whose checkout holds stale build artifacts; torch now finds its installed libraries through the import system instead of `__file__` and warns about the leftovers ([#195587](https://github.com/pytorch/pytorch/pull/195587))
+- Add the `LLVM_BOLT_PROFILES_DIR` build option for BOLT-optimized builds: leave it unset to use the bundled profiles, point it at an empty directory to build BOLT-instrumentable binaries for collecting profiles, or point it at collected profiles to optimize with them ([#199607](https://github.com/pytorch/pytorch/pull/199607))
+- Report how much of each BOLT profile is ignored or unmatched, with absolute counts, in the BOLT profile quality report that BOLT-enabled builds print ([#199854](https://github.com/pytorch/pytorch/pull/199854))
+- Stop CMake configuration with `Python < 3.11 is no longer supported by PyTorch` when building from source with Python 3.10, matching the 3.11 minimum in `pyproject.toml`; this also catches builds that skip `requires-python`, such as `python setup.py develop` ([#202290](https://github.com/pytorch/pytorch/pull/202290))
+  <!-- REVIEW: no release notes label; only cmake/Dependencies.cmake changes; companion of #202271, which raises the package-metadata minimum and is in the skip worksheet, so the owner may want to group them -->
+- Remove the CMake mobile build path (`INTERN_BUILD_MOBILE`, `BUILD_MOBILE_AUTOGRAD` and the EigenBLAS fallback); configuring CMake with an Android or iOS toolchain now attempts a regular build instead of switching to mobile settings ([#205514](https://github.com/pytorch/pytorch/pull/205514))
 ### not user facing
-- [distributed] Build NCCL EP by default so TokenSwitchNCCL is enabled by default ([#204363](https://github.com/pytorch/pytorch/pull/204363))
 ### security

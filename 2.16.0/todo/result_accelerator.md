@@ -27,10 +27,15 @@ security. Everything except "not user facing" is published.
 ### new features
 ### improvements
 ### bug fixes
-- Fix GradScaler defaulting to CUDA on non-CUDA accelerators ([#196195](https://github.com/pytorch/pytorch/pull/196195))
+- Fix `torch.amp.GradScaler()` silently disabling itself on non-CUDA accelerators such as XPU and MPS: the default `device` is now the current accelerator instead of `"cuda"`, so loss scaling is now enabled there. CUDA and CPU-only builds are unchanged ([#196195](https://github.com/pytorch/pytorch/pull/196195))
+  <!-- REVIEW: on XPU and MPS a default GradScaler() now turns on loss scaling where it used to be disabled, which changes training results; consider moving this to bc breaking to match ShardedGradScaler (#200621). -->
+- Fix entering a `torch.Stream` context not switching the current device when that stream was already the current stream on its device ([#203167](https://github.com/pytorch/pytorch/pull/203167))
 ### performance
 ### docs
+- Add a guide for out-of-tree accelerator backend developers on reusing PyTorch's upstream test suite: hardware classification, adapting tests to backend capabilities, and an incremental bring-up workflow ([#189376](https://github.com/pytorch/pytorch/pull/189376))
 ### devs
-### Untopiced
+- Add inter-process sharing to `c10::Event` (`ipcHandle()` and `reconstructFromIPCHandle()`) and the matching `getEventIPCHandle` and `reconstructEventFromIPCHandle` hooks on `DeviceGuardImplInterface`, so accelerator backends can implement IPC events ([#193111](https://github.com/pytorch/pytorch/pull/193111))
+- Let out-of-tree backends configure `@modules`-based test suites with `module_overrides` and `module_allowlist`, as `@ops` already supports with `op_overrides` and `op_allowlist`, and declare per-device dtypes with `ModuleInfo.dtypesIf` ([#189387](https://github.com/pytorch/pytorch/pull/189387))
+- Add the `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION` environment variable to skip test classes by their `hw_classification` label ([#203694](https://github.com/pytorch/pytorch/pull/203694))
 ### not user facing
 ### security
