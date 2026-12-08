@@ -49,7 +49,7 @@ After this step, do not run `merge.py` again.
 
 `merge.py` must produce output matching the finished style of prior releases (e.g. `2.12.0/final.md`). Confirm the generated `final.md` has:
 
-1. **Title + table of contents + Highlights placeholder** at the top: `# PyTorch <version> Release Notes`, the `- [Highlights](#highlights)` … TOC list, then a `# Highlights` section containing `TODO` and the "For more details …" line. (Version inferred from the `--dir` parent, or `-v`.)
+1. **Title + table of contents + Highlights placeholder** at the top: `# PyTorch <version> Release Notes`, the `- [Highlights](#highlights)` … TOC list, then a `# Highlights` section containing `TODO` (or the contents of `<version>/highlights.md`, if it exists) and the "For more details …" line. (Version inferred from the `--dir` parent, or `-v`.)
 2. **A blank line after every `#` and `##` heading.**
 3. **Multi-line entries indented properly.** BC-breaking / deprecation entries with multi-paragraph bodies and fenced `Version X / Y` code blocks must have every continuation line indented 2 spaces so it stays *inside* the bullet. If indentation is missing, the `#`/`###` lines inside a code fence get parsed as top-level headings — the classic symptom is the Step 2 heading count coming out **> 11**. Handled by the `render_commit()` helper.
 4. **Loose-list spacing:** when any entry in a module block spans multiple lines, a blank line separates every bullet in that block (otherwise the markdown renders incorrectly).
@@ -176,7 +176,11 @@ Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still
 
 ### Step 6: Highlights (optional, last)
 
-`# Highlights` in `final.md` is a `TODO` placeholder with no worksheet source. If the user wants it filled, edit it directly in `final.md`. Prior releases (e.g. `2.12.0/final.md`) use an HTML `<table>` of one-line highlights; match that style.
+`# Highlights` in `final.md` is a `TODO` placeholder with no worksheet source. If the user wants it filled:
+
+- Write the highlights as a Markdown bullet list of one-line items, each led by a bold phrase and ending with links to its key PRs in the usual `([#N](https://github.com/pytorch/pytorch/pull/N))` form. Use Markdown only, with no HTML tables or tags. Releases 2.12 through 2.15 used an HTML `<table>`, which forced `<code>` and `<strong>` because GitHub does not render Markdown inside HTML blocks; don't copy that style.
+- Save the list in `<version>/highlights.md`, which `merge.py` reads, so a later regeneration keeps it. Then replace the `TODO` in `final.md` with the same text, since this skill does not re-run `merge.py`.
+- Base the highlights on the release blog when one exists. If you draft them yourself, start the list with a line marking it as an AI-generated proposal for the release manager to replace or approve.
 
 ### Step 7: Report
 
@@ -195,4 +199,4 @@ Tell the user:
 | `<version>/commitlist.csv` | Source of truth for which PRs belong to the release; use to confirm wrong-link suspicions |
 | `.claude/skills/gen-release-notes/SKILL.md` | Entry format, category guidelines, GraphQL batch-fetch pattern |
 | `.claude/skills/categorize-miscategorized/SKILL.md` (Step 7a) | Full list of internal title-prefix tags to strip |
-| A prior `<version>/final.md` (e.g. `2.12.0`) | Reference for finished formatting incl. Highlights table |
+| A prior `<version>/final.md` (e.g. `2.15.0`) | Reference for finished formatting. Its Highlights are an HTML table; write new ones as a Markdown list (Step 6) |
