@@ -59,21 +59,35 @@ for that change instead.
   // throws: value cannot be converted to type uint8_t without overflow
   c10::unsafe_wrapping_convert<uint8_t, int64_t>(-1, "uint8_t");  // 255
   ```
-- Each `GeneratorImpl` now owns its Python `torch.Generator` wrapper, and `set_pyobj()` is removed ([#205951](https://github.com/pytorch/pytorch/pull/205951))
+- Each `GeneratorImpl` now owns its own canonical Python `torch.Generator` wrapper, and `set_pyobj()` is removed ([#205951](https://github.com/pytorch/pytorch/pull/205951))
 
-  A generator passed through C++ returns to Python as the same object, keeping its subclass and attributes. Calling `set_pyobj()` fails with `error: ... has no member named 'set_pyobj'`; clear the wrapper slot instead.
+  For an undefined input, `THPGenerator_initDefaultGenerator` now returns a new reference to `None` through `THPGenerator_Wrap` instead of creating an empty `Generator` wrapper that points to an undefined C++ `GeneratorImpl`.
+
+  A generator passed through C++ returns to Python as the same object, keeping its subclass and attributes. Calling `set_pyobj()` fails with `error: ... has no member named 'set_pyobj'`; to properly clean up a native Generator, clear the wrapper slot instead.
 
   Version 2.15:
   ```cpp
-  gen.set_pyobj(nullptr);
+  if (self->cdata.defined()) {
+    self->cdata.set_pyobj(nullptr);
+    self->cdata.~Generator();
+  }
+  Py_TYPE(_self)->tp_free(_self);
   ```
 
   Version 2.16:
   ```cpp
-  auto* slot = gen.unsafeGetGeneratorImpl()->pyobj_slot();
-  if (slot->load_pyobj() == self) slot->clear();
+  if (self->cdata.defined()) {
+  auto* slot = self->cdata.unsafeGetGeneratorImpl()->pyobj_slot();
+  if (slot->load_pyobj() == _self) {
+    TORCH_INTERNAL_ASSERT(
+        self->cdata.getIntrusivePtr().use_count() == 1);
+    slot->clear();
+  }
+  }
+  PyObject_ClearWeakRefs(_self);
+  self->cdata.~Generator();
+  Py_TYPE(_self)->tp_free(_self);
   ```
-  <!-- REVIEW: the 2.16 code compiles but was not run in a real dealloc. -->
 - `std::numeric_limits<c10::Float8_*>::has_denorm` is now a `std::float_denorm_style`, not a `bool` ([#204209](https://github.com/pytorch/pytorch/pull/204209))
 
   It prints as `1` instead of `true`, and code expecting a `bool` may not compile. Compare it with `std::denorm_present` on both versions.
@@ -90,12 +104,12 @@ for that change instead.
   ```
 ### deprecation
 ### new features
+- Add stable ABI conversions between C++ values and Python objects, such as layouts, strings and generators ([#205956](https://github.com/pytorch/pytorch/pull/205956), [#205955](https://github.com/pytorch/pytorch/pull/205955), [#205958](https://github.com/pytorch/pytorch/pull/205958), [#205952](https://github.com/pytorch/pytorch/pull/205952), [#205953](https://github.com/pytorch/pytorch/pull/205953), [#205954](https://github.com/pytorch/pytorch/pull/205954), [#205957](https://github.com/pytorch/pytorch/pull/205957))
 - Add 15 stable ABI ops, including `mm_out`, `flip`, `masked_select`, `slice`, `empty_strided`, `nonzero` and `roll` ([#197441](https://github.com/pytorch/pytorch/pull/197441), [#205574](https://github.com/pytorch/pytorch/pull/205574), [#205765](https://github.com/pytorch/pytorch/pull/205765), [#197594](https://github.com/pytorch/pytorch/pull/197594), [#198048](https://github.com/pytorch/pytorch/pull/198048), [#198263](https://github.com/pytorch/pytorch/pull/198263))
 - Add `Tensor::is_conj()`, `is_neg()`, `is_inference()`, `torch::stable::InferenceMode` and `STABLE_TORCH_WARN(_ONCE)` to the stable ABI ([#203726](https://github.com/pytorch/pytorch/pull/203726), [#205395](https://github.com/pytorch/pytorch/pull/205395), [#200065](https://github.com/pytorch/pytorch/pull/200065))
 - Add stable ABI `torch::stable::cpublas` (`brgemm` and others), `cpu::get_cpu_capability` and a CUDA BLAS handle shim ([#204470](https://github.com/pytorch/pytorch/pull/204470), [#206496](https://github.com/pytorch/pytorch/pull/206496), [#206529](https://github.com/pytorch/pytorch/pull/206529))
-- Add stable ABI conversions between C++ values and Python objects, such as layouts, strings and generators ([#205956](https://github.com/pytorch/pytorch/pull/205956), [#205955](https://github.com/pytorch/pytorch/pull/205955), [#205958](https://github.com/pytorch/pytorch/pull/205958), [#205952](https://github.com/pytorch/pytorch/pull/205952), [#205953](https://github.com/pytorch/pytorch/pull/205953), [#205954](https://github.com/pytorch/pytorch/pull/205954), [#205957](https://github.com/pytorch/pytorch/pull/205957))
 - Make `TransposeType`, `Math.h`/`zmath.h` functions and `HeaderOnlyArrayRef` printing header-only ([#204244](https://github.com/pytorch/pytorch/pull/204244), [#195038](https://github.com/pytorch/pytorch/pull/195038), [#200425](https://github.com/pytorch/pytorch/pull/200425))
-- Add `torch::stable::add` to the stable ABI, available when targeting PyTorch 2.16 ([#196762](https://github.com/pytorch/pytorch/pull/196762))
+- Add `torch::stable::add` to the stable ABI ([#196762](https://github.com/pytorch/pytorch/pull/196762))
 ### improvements
 - Use the in-process fast symbolizer by default for C++ stack traces, restoring file and line info ([#195800](https://github.com/pytorch/pytorch/pull/195800))
 - Support MTIA in stable ABI `DeviceType` conversions ([#205835](https://github.com/pytorch/pytorch/pull/205835))
@@ -108,7 +122,7 @@ for that change instead.
 ### docs
 - Document `torch::stable::Generator` and the stable ABI's per-call host overhead ([#206512](https://github.com/pytorch/pytorch/pull/206512), [#202438](https://github.com/pytorch/pytorch/pull/202438))
 ### devs
-- Give `torch::headeronly` APIs hidden visibility so extensions built against another libtorch version still load ([#200126](https://github.com/pytorch/pytorch/pull/200126))
+- Give `torch::headeronly` APIs hidden visibility ([#200126](https://github.com/pytorch/pytorch/pull/200126))
 ### not user facing
 - Mark `c10::safe_conv` `[[nodiscard]]` ([#199779](https://github.com/pytorch/pytorch/pull/199779))
 - Code cleanups with no behavior change: `c10::irange` loops, unreachable `break`s, unused parameters and constants, and C++23 build fixes ([#201953](https://github.com/pytorch/pytorch/pull/201953), [#201958](https://github.com/pytorch/pytorch/pull/201958), [#202429](https://github.com/pytorch/pytorch/pull/202429), [#201961](https://github.com/pytorch/pytorch/pull/201961), [#199460](https://github.com/pytorch/pytorch/pull/199460), [#203292](https://github.com/pytorch/pytorch/pull/203292), [#204467](https://github.com/pytorch/pytorch/pull/204467))
