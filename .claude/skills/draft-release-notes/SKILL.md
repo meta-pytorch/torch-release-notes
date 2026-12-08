@@ -199,12 +199,16 @@ Start it with this banner, verbatim:
 > **AI-generated proposal.** Drafted from this release's New Features entries; replace it with the release blog's highlights before publishing.
 ```
 
-Then an HTML `<table>` of 8-12 one-line highlights in the style of
-`2.12.0/final.md`, chosen from the drafted `### new features` and the largest
-`### improvements` themes. Use a release blog draft as a source if one exists
-(for example `<version>/blog-draft.md` or the `release-blog-features` skill's
-output), but only for changes that are in this release's worksheets. Every
-highlight must name its PR(s) in an HTML comment.
+Then a Markdown bullet list of 8-12 one-line highlights, each led by a bold
+phrase, chosen from the drafted `### new features` and the largest
+`### improvements` themes. Use Markdown only: no HTML tables or tags (prior
+releases used a `<table>`, which forces `<code>` and `<strong>` because GitHub
+does not render Markdown inside HTML blocks). Use a release blog draft as a
+source if one exists (for example `<version>/blog-draft.md` or the
+`release-blog-features` skill's output), but only for changes that are in this
+release's worksheets. End each highlight with links to its key PRs (one to
+four), in the same `([#N](https://github.com/pytorch/pytorch/pull/N))` form as
+other entries, so reviewers can check it.
 
 ## Phase 7: Polish, merge and check
 
