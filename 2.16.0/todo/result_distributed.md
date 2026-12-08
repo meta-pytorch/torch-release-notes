@@ -19,7 +19,9 @@ know this area better than the draft does. Please:
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,
-security. Everything except "not user facing" is published.
+security. Everything except "docs" and "not user facing" is published. If a
+docs change tells users something they need to act on, put it in the section
+for that change instead.
 
 ## distributed
 ### bc breaking
@@ -54,7 +56,6 @@ security. Everything except "not user facing" is published.
 ### performance
 - Free each pipeline microbatch's loss graph after its backward to lower peak memory ([#199574](https://github.com/pytorch/pytorch/pull/199574))
 ### docs
-- Document that the deprecated `torch.distributed.nn.functional` backward is wrong for non-`SUM` reductions ([#200971](https://github.com/pytorch/pytorch/pull/200971))
 - Document all c10d backends, `TORCH_NCCL_*` variables, the window API and missing APIs; reorganize the distributed docs ([#200869](https://github.com/pytorch/pytorch/pull/200869), [#200870](https://github.com/pytorch/pytorch/pull/200870), [#201405](https://github.com/pytorch/pytorch/pull/201405), [#201077](https://github.com/pytorch/pytorch/pull/201077), [#201160](https://github.com/pytorch/pytorch/pull/201160), [#201182](https://github.com/pytorch/pytorch/pull/201182), [#202108](https://github.com/pytorch/pytorch/pull/202108))
 - Document symmetric memory op maturity and `record_stream` limits, and the token-switch backend contract ([#200336](https://github.com/pytorch/pytorch/pull/200336), [#203745](https://github.com/pytorch/pytorch/pull/203745), [#198963](https://github.com/pytorch/pytorch/pull/198963))
 - Move the `torch.distributed` submodule pages (`distributed.tensor`, FSDP, RPC, elastic and others) under `distributed/` in the docs; the old URLs redirect but drop their `#anchors` ([#200857](https://github.com/pytorch/pytorch/pull/200857))

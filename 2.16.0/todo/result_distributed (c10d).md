@@ -19,7 +19,9 @@ know this area better than the draft does. Please:
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,
-security. Everything except "not user facing" is published.
+security. Everything except "docs" and "not user facing" is published. If a
+docs change tells users something they need to act on, put it in the section
+for that change instead.
 
 ## distributed (c10d)
 ### bc breaking
@@ -101,9 +103,9 @@ security. Everything except "not user facing" is published.
   t.connect_rank(p, store=store, rank=r, tag=backend.lower(), timeout=30.0)
   ```
 ### deprecation
-- Deprecate `torch.distributed.nn.functional` in favor of `torch.distributed.functional_collectives` ([#200480](https://github.com/pytorch/pytorch/pull/200480))
+- Deprecate `torch.distributed.nn.functional` in favor of `torch.distributed.functional_collectives` ([#200480](https://github.com/pytorch/pytorch/pull/200480), [#200971](https://github.com/pytorch/pytorch/pull/200971))
 
-  `gather`, `scatter`, `reduce`, `all_to_all` and `_all_gather_base` now warn, as the module's other functions already did. The replacement supports autograd and `torch.compile`; for `gather`, `scatter` and `reduce` the warning names the closest equivalent.
+  `gather`, `scatter`, `reduce`, `all_to_all` and `_all_gather_base` now warn, as the module's other functions already did. The replacement supports autograd and `torch.compile`; for `gather`, `scatter` and `reduce` the warning names the closest equivalent. The deprecated module's backward is also wrong for reductions other than `SUM`: for example, `all_reduce` with `PRODUCT` or `MAX` returns a gradient of 1.
 
   Version 2.15:
   ```python

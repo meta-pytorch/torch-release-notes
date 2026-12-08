@@ -19,7 +19,9 @@ know this area better than the draft does. Please:
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,
-security. Everything except "not user facing" is published.
+security. Everything except "docs" and "not user facing" is published. If a
+docs change tells users something they need to act on, put it in the section
+for that change instead.
 
 ## package
 ### bc breaking

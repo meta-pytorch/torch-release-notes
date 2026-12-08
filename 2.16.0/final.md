@@ -7,7 +7,6 @@
 - [Improvements](#improvements)
 - [Bug fixes](#bug-fixes)
 - [Performance](#performance)
-- [Documentation](#documentation)
 - [Security](#security)
 - [Developers](#developers)
 
@@ -939,9 +938,9 @@ with torch.optim.preserve_state_dtype_on_load():
 
 ## Distributed (c10d)
 
-### Deprecate `torch.distributed.nn.functional` in favor of `torch.distributed.functional_collectives` ([#200480](https://github.com/pytorch/pytorch/pull/200480))
+### Deprecate `torch.distributed.nn.functional` in favor of `torch.distributed.functional_collectives` ([#200480](https://github.com/pytorch/pytorch/pull/200480), [#200971](https://github.com/pytorch/pytorch/pull/200971))
 
-`gather`, `scatter`, `reduce`, `all_to_all` and `_all_gather_base` now warn, as the module's other functions already did. The replacement supports autograd and `torch.compile`; for `gather`, `scatter` and `reduce` the warning names the closest equivalent.
+`gather`, `scatter`, `reduce`, `all_to_all` and `_all_gather_base` now warn, as the module's other functions already did. The replacement supports autograd and `torch.compile`; for `gather`, `scatter` and `reduce` the warning names the closest equivalent. The deprecated module's backward is also wrong for reductions other than `SUM`: for example, `all_reduce` with `PRODUCT` or `MAX` returns a gradient of 1.
 
 Version 2.15:
 ```python
@@ -2076,89 +2075,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 - Speed up CSR sparse-dense matmul on CPU
 
-# Documentation
-
-## Python Frontend
-
-- Document the experimental stateless RNG `torch.func._random` and link it from `torch.manual_seed`
-- Nest the `torch.utils` submodule pages under `torch.utils` in the docs
-- Document `torch.clamp_min` and `torch.clamp_max`
-
-## torch.nn
-
-- Document adaptive max pooling regions, `SDPBackend`, and parameter types of several pooling and loss functions
-- Fix the `grouped_mm` docs and cross-reference the sigmoid APIs
-
-## Distributed
-
-- Document that the deprecated `torch.distributed.nn.functional` backward is wrong for non-`SUM` reductions
-- Document all c10d backends, `TORCH_NCCL_*` variables, the window API and missing APIs; reorganize the distributed docs
-- Document symmetric memory op maturity and `record_stream` limits, and the token-switch backend contract
-- Move the `torch.distributed` submodule pages (`distributed.tensor`, FSDP, RPC, elastic and others) under `distributed/` in the docs; the old URLs redirect but drop their `#anchors`
-
-## Distributed (c10d)
-
-- Document process group hooks and the built-in hooks
-- Add examples to the `reduce_scatter` docstring and fix misleading comments in distributed docstring examples
-
-## Distributed Checkpointing
-
-- Fix the DCP Hugging Face storage docs and mark `save_state_dict`/`load_state_dict` deprecated
-
-## Distributed FSDP
-
-- Note deprecated FSDP1 APIs in their docs, document `StateDictType`, `ShardedGradScaler`, wrap policies and `ParallelStyle`, and fix stale pipelining and DTensor docs
-
-## TorchElastic
-
-- Fix torchrun and elastic docs and rewrite the customization guide
-
-## Linear Algebra Frontend
-
-- Fix section headers in the `torch.svd_lowrank` and `torch.pca_lowrank` docs
-
-## Dynamo
-
-- Document fine-grained tracing APIs and precompile serving misses, and remove an obsolete variable from the FAQ
-
-## Inductor
-
-- Clarify when to use `torch.library.wrap_triton` with `triton_op`
-
-## Export
-
-- Document keeping a `torch.autocast` entered outside the exported module
-
-## C++ Frontend
-
-- Document `torch::stable::Generator` and the stable ABI's per-call host overhead
-
-## Release Engineering
-
-- Remove the pre-review step from the PR lifecycle in `CONTRIBUTING.md`
-
-## CUDA
-
-- Document NVLink-C2C CUDA-to-CPU transfers and NVML locality limits; fix `get_rotating_buffer_size()` units
-
-## MPS
-
-- Document the `torch.mps` stream APIs
-
-## XPU
-
-- List Nova Lake S as validated hardware in the Intel GPU guide
-- Make installing the Intel GPU driver and then `pip install` the primary path in the Intel GPU Getting Started guide
-
-## Accelerator
-
-- Add a guide on reusing PyTorch tests for out-of-tree accelerator backends
-- Move the `torch.mtia.memory` and `torch.mtia.mtia_graph` doc pages under `torch.mtia` in the docs sidebar
-
-## Functorch
-
-- Document the prototype stateless RNG module `torch.func._random`
-
 # Security
 
 ## Python Frontend
@@ -2277,7 +2193,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Accelerator
 
-- Let out-of-tree backends implement IPC events in `c10::Event`, configure `@modules` tests, and skip tests with `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION`
+- Let out-of-tree backends implement IPC events in `c10::Event`, configure `@modules` tests, and skip tests with `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION`; add a guide to reusing PyTorch's tests for these backends
 
 ## JIT
 
