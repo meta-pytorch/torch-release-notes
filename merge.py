@@ -203,6 +203,8 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         'nested tensor_frontend': 'Nested Tensor (NJT)',
         'devx': 'Developer Experience',
         'indexing': 'Indexing',
+        'accelerator': 'Accelerator',
+        'context parallel': 'Context Parallel',
     }
 
     # General order in which modules are written within each section. Modules
