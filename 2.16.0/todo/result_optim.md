@@ -48,6 +48,7 @@ for that change instead.
 
   Version 2.15:
   ```python
+  # assuming param dtype is bf16
   opt.load_state_dict(sd)  # fp32 state cast to bf16
   ```
 
@@ -61,9 +62,9 @@ for that change instead.
 ### improvements
 - Add a meta kernel for fused `AdamW` with a tensor `lr`, avoiding OOMs during DTensor sharding propagation ([#200362](https://github.com/pytorch/pytorch/pull/200362))
 ### bug fixes
-- Fix `swa_utils.update_bn` resetting every submodule to the root module's training mode ([#205939](https://github.com/pytorch/pytorch/pull/205939))
+- `swa_utils.update_bn` now resets every submodule to its own training mode (not the root module's training mode) ([#205939](https://github.com/pytorch/pytorch/pull/205939))
 ### performance
-- Speed up foreach `Rprop` by computing gradient signs per parameter group ([#206058](https://github.com/pytorch/pytorch/pull/206058))
+- Speed up foreach `Rprop` by computing gradient signs with horizontally fused `torch._foreach_sign` vs per-tensor `sign` ([#206058](https://github.com/pytorch/pytorch/pull/206058))
 ### docs
 ### devs
 ### not user facing
