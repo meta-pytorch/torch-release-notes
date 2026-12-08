@@ -29,11 +29,13 @@ for that change instead.
 ### deprecation
 ### new features
 ### improvements
-- Extend experimental complex support in `torch.compile` to in-place views, FFT, linalg and more ops, and fix `view_as_complex`, `complex` and `polar` on real inputs ([#203014](https://github.com/pytorch/pytorch/pull/203014), [#203007](https://github.com/pytorch/pytorch/pull/203007), [#201703](https://github.com/pytorch/pytorch/pull/201703), [#204779](https://github.com/pytorch/pytorch/pull/204779))
+- Extend the experimental, opt-in complex support in `torch.compile` (`torch._functorch.config.enable_complex_wrapper = True`) to `torch.fft` ops, `torch.linalg` ops such as `det`, `qr`, `svdvals` and `eigvals`, `index_put`, `index_copy` and `index_fill`, and more ops including `lerp`, `logsumexp`, `roll`, `tril`, `addcmul` and `vdot`. These previously failed to compile with `Multiple dispatch failed for ...; all __torch_dispatch__ handlers returned NotImplemented` ([#201703](https://github.com/pytorch/pytorch/pull/201703), [#203014](https://github.com/pytorch/pytorch/pull/203014))
 ### bug fixes
 ### performance
-- Speed up assigning a scalar to `.real` or `.imag` ([#188973](https://github.com/pytorch/pytorch/pull/188973))
+- Speed up complex code compiled with `torch._functorch.config.enable_complex_wrapper`, such as complex rotary embeddings: Inductor now generates kernels for `view_as_complex`, `torch.complex` and `torch.polar` on real inputs instead of falling back to ATen for them (up to 2.7x faster on a RoPE benchmark) ([#204779](https://github.com/pytorch/pytorch/pull/204779))
 ### docs
 ### devs
 ### not user facing
+- Avoid a redundant scalar-to-tensor conversion when assigning a Python scalar to `.real` or `.imag` of a complex tensor ([#188973](https://github.com/pytorch/pytorch/pull/188973))
+- Support in-place view ops (`unsqueeze_`, `squeeze_`, `transpose_`, `t_`, `as_strided_`) on the private `ComplexTensor` subclass ([#203007](https://github.com/pytorch/pytorch/pull/203007))
 ### security
