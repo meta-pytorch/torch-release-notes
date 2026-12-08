@@ -130,7 +130,7 @@ def main() -> int:
     published = REVIEW.sub("", FULL_LINK.sub(r"#\1", final))
     size = len(published)
     refs = sum(len(AUTOLINK_REF.findall(INLINE_CODE.sub("", line))) for _, line in lines_outside_fences(published))
-    print(f"published entries: {sum(final_entries.values())}; PRs in worksheets: {len(all_prs)}; "
+    print(f"published entries: {sum(final_entries.values())}; PRs in published worksheet entries: {len(all_prs)}; "
           f"PRs linked in the notes: {len(final_prs)}; #N references: {refs} (limit {GITHUB_LINKED_REFS}); "
           f"publish size: {size:,} characters (without {len(reviews)} REVIEW comments)")
     if size > GITHUB_RELEASE_LIMIT:
