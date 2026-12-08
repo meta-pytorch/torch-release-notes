@@ -93,6 +93,30 @@ def render_heading_commit(commit):
     return "\n".join([f"### {lines[0]}"] + lines[1:])
 
 
+# GitHub turns only the first 500 issue and PR references in a release into
+# links; past that they render as plain text. So the published notes link at
+# most three PRs per entry, and only for the sections readers check most. The
+# worksheets keep every PR, most representative first.
+MAX_PR_LINKS = {"bc breaking": 3, "deprecation": 3, "new features": 3}
+PR_REF = r'(?:\[#\d+\]\(https://github\.com/pytorch/pytorch/pull/\d+\)|#\d+)'
+PR_LINK_GROUP = re.compile(r' ?\((' + PR_REF + r'(?:,\s*' + PR_REF + r')*)\)')
+
+
+def cap_pr_links(commit, max_links):
+    # Only the entry's first paragraph carries its PR list ("- Summary (#1, #2)");
+    # PR mentions in a BC entry's explanation or code are left alone.
+    head, sep, body = commit.partition("\n\n")
+    kept = 0
+
+    def keep_first(match):
+        nonlocal kept
+        refs = re.findall(PR_REF, match.group(1))[:max(0, max_links - kept)]
+        kept += len(refs)
+        return f" ({', '.join(refs)})" if refs else ""
+
+    return PR_LINK_GROUP.sub(keep_first, head) + sep + body
+
+
 def render_commit(commit):
     # `commit` is the rendered markdown for a single list item. Emit it as a
     # bullet, indenting every continuation line by 2 spaces so nested paragraphs
@@ -252,7 +276,10 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         f.write(f"{highlights}\n\n")
         f.write("For more details about these highlighted features, you can look "
                 "at the release blogpost. Below are the full release notes for this "
-                "release.\n\n")
+                "release. Backwards incompatible changes, deprecations and new features "
+                "link up to three of their pull requests; every pull request in the "
+                "release is listed by area in the [release notes worksheets]"
+                f"(https://github.com/meta-pytorch/torch-release-notes/tree/main/{version}).\n\n")
 
         for cat_short_name, cat_nice_name in category_order:
             f.write(f"# {cat_nice_name}\n\n")
@@ -270,7 +297,8 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
                 nice_module_name = module_name_mapping[module_name]
                 f.write(f"## {nice_module_name}\n\n")
                 render = render_heading_commit if cat_short_name in ("bc breaking", "deprecation") else render_commit
-                rendered = [render(c) for c in cat_commits[module_name]]
+                max_links = MAX_PR_LINKS.get(cat_short_name, 0)
+                rendered = [render(cap_pr_links(c, max_links)) for c in cat_commits[module_name]]
                 # if any entry spans multiple lines, render a "loose" list with a
                 # blank line between every item so markdown stays well-formed
                 loose = any("\n" in r for r in rendered)

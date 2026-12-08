@@ -34,6 +34,12 @@ and a regenerable `final.md`.
 The per-area worksheets are the source of truth. Never hand-edit `final.md`:
 put every fix in a worksheet (or `highlights.md`) and regenerate.
 
+There is one `final.md`, and it is the release body: the same entries, with
+the same capped PR links, as what gets published. During review merge.py
+writes the links as `[#N](url)`, because GitHub doesn't turn `#N` into a link
+in repository files. `--finalize` regenerates it with `--short-links`, which
+writes them as `#N`; that is the text pasted into the GitHub release.
+
 ## Ground rules
 
 - Read and follow these skills; this one only adds what they lack:
@@ -138,6 +144,9 @@ subagent), about 8 at a time, each with this brief:
 >   `- <entry text> ([#N](https://github.com/pytorch/pytorch/pull/N)) (target: <area>, section: <section>, reason: <label or evidence>)`.
 > - Leave the file where it is (`todo/` or `.parts/`).
 > - Drop PRs reverted and not relanded before the branch cut, and their reverts.
+> - When an entry groups several PRs, list all of them, most representative
+>   first (the published notes keep at most the first three, and only for
+>   bc breaking, deprecation and new features).
 > - Where you are not sure (placement, user impact, a claim you could not
 >   verify, a BC example you could not run), keep your best draft and add an
 >   HTML comment on the line after the entry:
@@ -226,10 +235,14 @@ other entries, so reviewers can check it.
    ```bash
    python3 scripts/check_notes.py "$VERSION"
    ```
-   It reconciles every user-facing PR in the worksheets against `final.md`
-   (0 missing, 0 extra), checks headings outside code fences, unbalanced
-   backticks, leftover `### Untopiced` entries, and that the publish size
-   (with `#N` links) is under GitHub's 125,000-character limit.
+   It reconciles the worksheets with `final.md` (entry counts per category,
+   and the PR links merge.py keeps), checks headings outside code fences,
+   unbalanced backticks and leftover `### Untopiced` entries, and checks the
+   published body (with `#N` links) against GitHub's limits: 125,000
+   characters and 500 PR references, the most GitHub renders as links.
+   merge.py keeps at most three PR links per `bc breaking`, `deprecation` and
+   `new features` entry and none elsewhere, so it matters which PR is listed
+   first in each worksheet entry.
 4. Commit: `[X.Y] Generate final.md for review`.
 
 ## Phase 8: Review guide and announcement

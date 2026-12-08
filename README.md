@@ -26,7 +26,11 @@ For those reviewing release notes: open your area's worksheet in
 to `<version>/done/`, and open a pull request. Don't edit `final.md`; it is
 regenerated from the worksheets with
 `python merge.py -d <version>/todo -d <version>/done -o <version>/final.md`
-and checked with `python3 scripts/check_notes.py <version>`.
+and checked with `python3 scripts/check_notes.py <version>`. Worksheets list
+every PR; `final.md` links at most three per BC-breaking, deprecation and
+new-feature entry and none elsewhere, because GitHub renders only the first
+500 PR references in a release as links. Adding `--short-links` writes the
+links as `#N`; that version of `final.md` is the published release body.
 
 The single-step skills (`gen-commitlist`, `gen-release-notes`,
 `categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`) still

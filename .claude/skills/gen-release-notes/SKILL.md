@@ -185,6 +185,8 @@ Format each entry as:
 - Description of the change ([#NNNNN](https://github.com/pytorch/pytorch/pull/NNNNN))
 ```
 
+When an entry groups several PRs, list every one of them in the worksheet, and put the most representative first: the PR that adds the user-visible change, then the ones a reader is most likely to want. GitHub links only the first 500 PR references in a release, so the published notes (`merge.py`) keep only the first three links of each `bc breaking`, `deprecation` and `new features` entry and no links in the other sections. Write each entry so it reads well without its links.
+
 For bc breaking, deprecation, and new features, each entry MUST be polished and clear for end users. For the other sections, you do NOT need to polish every entry — summarize and group related changes where it makes sense.
 
 #### Formatting standards
