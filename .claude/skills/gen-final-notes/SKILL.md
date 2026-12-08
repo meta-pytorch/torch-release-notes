@@ -49,67 +49,35 @@ After this step, do not run `merge.py` again.
 
 `merge.py` must produce output matching the finished style of prior releases (e.g. `2.12.0/final.md`). Confirm the generated `final.md` has:
 
-1. **Title + table of contents + Highlights placeholder** at the top: `# PyTorch <version> Release Notes`, the `- [Highlights](#highlights)` … TOC list, then a `# Highlights` section containing `TODO` and the "For more details …" line. (Version inferred from the `--dir` parent, or `-v`.)
+1. **Title + table of contents + Highlights placeholder** at the top: `# PyTorch <version> Release Notes`, the `- [Highlights](#highlights)` … TOC list, then a `# Highlights` section containing `TODO` (or the contents of `<version>/highlights.md`, if it exists) and the "For more details …" line. (Version inferred from the `--dir` parent, or `-v`.)
 2. **A blank line after every `#` and `##` heading.**
 3. **Multi-line entries indented properly.** BC-breaking / deprecation entries with multi-paragraph bodies and fenced `Version X / Y` code blocks must have every continuation line indented 2 spaces so it stays *inside* the bullet. If indentation is missing, the `#`/`###` lines inside a code fence get parsed as top-level headings — the classic symptom is the Step 2 heading count coming out **> 11**. Handled by the `render_commit()` helper.
 4. **Loose-list spacing:** when any entry in a module block spans multiple lines, a blank line separates every bullet in that block (otherwise the markdown renders incorrectly).
 5. **Worksheet preamble filtered out:** the `## 1.`, `## 2.`, `## 3.` instruction headings from each worksheet must NOT appear — `parse_result_md` skips level-2 headings matching `^\d+\.`.
+6. **PR links capped:** `bc breaking`, `deprecation` and `new features` entries keep at most their first three PR links, and other entries have none (`MAX_PR_LINKS` and `cap_pr_links` in merge.py). GitHub renders only the first 500 PR references in a release as links.
+7. **No Documentation section:** `docs` entries, like `not user facing` ones, stay in the worksheets for reviewers but are not published. merge.py emits no `# Documentation` heading and no TOC link for it.
 
 If any is missing, put the fix in `merge.py` so it's reproducible, then re-run Step 1. These enhancements may be carried as uncommitted changes from a prior release, so verify `merge.py` isn't in a pre-enhancement state (`git status merge.py`) and commit it once confirmed.
 
-### Step 2: Verify all commits moved from done/ to final.md
+### Step 2: Verify all entries moved from the worksheets to final.md
 
-Reconcile PR numbers between the worksheets (read-only) and `final.md`, reusing merge.py's own parser so the check matches the real pipeline. Write and run this:
+Reconcile the worksheets (read-only) with `final.md`. `scripts/check_notes.py` reuses merge.py's own parser and link cap, so the check matches the real pipeline:
 
-```python
-# /tmp/verify_final.py  — run as: PYTHONPATH=. python /tmp/verify_final.py <version>
-import re, glob, sys
-from merge import parse_result_md
-
-version = sys.argv[1]
-CATEGORY_ORDER = {"bc breaking","deprecation","new features","improvements",
-                  "bug fixes","performance","docs","security","devs"}
-PR = re.compile(r'#(\d+)')
-def prs(t): return set(PR.findall(t))
-
-should_be, dropped = {}, {}   # pr -> [(module,cat)]   ;  (module,cat)->count
-for fn in glob.glob(f"{version}/done/result_*.md"):
-    with open(fn) as f: text = f.read()
-    module, info = parse_result_md(text)
-    for cat, commits in info.items():
-        for c in commits:
-            if cat in CATEGORY_ORDER:
-                for p in prs(c): should_be.setdefault(p, []).append((module, cat))
-        if cat not in CATEGORY_ORDER and cat != "not user facing":
-            dropped[(module, cat)] = dropped.get((module, cat), 0) + len(commits)
-
-final_prs = set()
-with open(f"{version}/final.md") as f:
-    for line in f:
-        if line.startswith("- [") and "](#" in line:  # skip TOC
-            continue
-        final_prs |= prs(line)
-
-missing = set(should_be) - final_prs
-extra   = final_prs - set(should_be)
-print(f"user-facing PRs in worksheets: {len(should_be)}")
-print(f"PRs found in final.md:         {len(final_prs)}")
-print(f"MISSING: {len(missing)}")
-for p in sorted(missing, key=int): print(f"   #{p} <- {should_be[p]}")
-print(f"EXTRA: {len(extra)}")
-for p in sorted(extra, key=int): print(f"   #{p}")
-print(f"NON-STANDARD categories dropped (NOT published): {dropped or 'none'}")
+```bash
+python3 scripts/check_notes.py "<version>"
 ```
 
-- **MISSING must be 0** and **EXTRA must be 0** at this point (right after generation). If not, investigate before continuing.
-- **NON-STANDARD categories** flags commits under headings merge.py doesn't emit (e.g. a stray `Untopiced` category). Non-zero counts mean those commits are silently dropped — surface them to the user. (Fixing this means recategorizing in the worksheet, which is outside this skill's scope; flag it rather than editing worksheets.)
-- Confirm the top-level heading count is exactly 11 (title + Highlights + 9 sections):
+- It counts published entries per category in the worksheets and in `final.md`; the counts must match right after generation.
+- It checks that `final.md` links exactly the PRs merge.py keeps: up to three per `bc breaking`, `deprecation` and `new features` entry (the first three listed in the worksheet) and none in other sections. Every PR stays in the worksheets.
+- It fails when a worksheet has entries under a heading merge.py doesn't publish (e.g. a stray `Untopiced`): those entries are silently dropped. Surface them to the user; fixing them means recategorizing in the worksheet, which is outside this skill's scope.
+- It fails when the published body (with `#N` links) has more than 500 PR references, because GitHub renders only the first 500 as links, or more than 125,000 characters.
+- Confirm the top-level heading count is exactly 10 (title + Highlights + 8 published sections; `docs` and `not user facing` are not published):
   ```bash
-  grep -cE '^# ' "<version>/final.md"   # expect 11
+  grep -cE '^# ' "<version>/final.md"   # expect 10
   ```
-  More than 11 means a multi-line entry's code fence or `#` line leaked out as a heading — fix that entry's indentation directly in `final.md`.
+  More than 10 means a multi-line entry's code fence or `#` line leaked out as a heading — fix that entry's indentation directly in `final.md`.
 
-Run this reconciliation **before** the editing steps. After Steps 3–4 you may intentionally delete/alter entries, so a later MISSING result is expected only for those deliberate changes.
+Run this reconciliation **before** the editing steps. After Steps 3–4 you may intentionally delete or merge entries, so later count differences are expected only for those deliberate changes.
 
 ### Step 3: Verify BC-breaking / deprecation / new-feature entries against their PRs
 
@@ -150,7 +118,7 @@ Present the removal candidates to the user before deleting.
 
 **Goal 5 — BC-breaking / deprecation completeness & ordering.** Each BC-breaking entry needs a summary + rationale + before/after code (or clear migration); each deprecation needs before/after and should **name the full replacement API path** (e.g. not just "use `export`" but `torch.onnx.export(..., dynamo=True)`). Flag any bare one-liner in these two sections. Order the entries **most-impactful first** (within each module/section), not alphabetically — these are the highest-scrutiny sections.
 
-**Goal 6 — group related PRs & clarify scope.** Combine several PRs that build out one feature/area (e.g. a family of stable-ABI ops, or one op across multiple PRs) into a single bullet with all PR links, rather than many near-duplicate lines. If a bullet's scope isn't clear from its module heading (a reviewer's "is this ONNX/export specific?"), reword so the reader can tell what it applies to.
+**Goal 6 — group related PRs & clarify scope.** Combine several PRs that build out one feature/area (e.g. a family of stable-ABI ops, or one op across multiple PRs) into a single bullet, rather than many near-duplicate lines. Keep at most three PR links on a `bc breaking`, `deprecation` or `new features` bullet (the most representative first) and none on other bullets, matching what merge.py publishes; the worksheets keep the full PR list. If a bullet's scope isn't clear from its module heading (a reviewer's "is this ONNX/export specific?"), reword so the reader can tell what it applies to.
 
 **Strict rules for every reviewer:**
 - Only touch bullet text under the published category sections. Never touch PR/issue links or numbers, section/module headings, the TOC, the Highlights block, or anything inside existing backticks or fenced code blocks.
@@ -172,16 +140,20 @@ infence { next }
 ' "<version>/final.md"   # any output = a broken inline-code span to fix
 ````
 
-Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still 11 unless you intentionally added/removed a section). Optionally re-run the Step 2 reconciliation, remembering that MISSING should now list **only** entries you intentionally deleted in Step 3.
+Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still 10 unless you intentionally added/removed a section). Optionally re-run `scripts/check_notes.py`, remembering that entry-count differences should now come **only** from entries you intentionally deleted or merged.
 
 ### Step 6: Highlights (optional, last)
 
-`# Highlights` in `final.md` is a `TODO` placeholder with no worksheet source. If the user wants it filled, edit it directly in `final.md`. Prior releases (e.g. `2.12.0/final.md`) use an HTML `<table>` of one-line highlights; match that style.
+`# Highlights` in `final.md` is a `TODO` placeholder with no worksheet source. If the user wants it filled:
+
+- Write the highlights as a Markdown bullet list of one-line items, each led by a bold phrase and ending with links to its key PRs in the usual `([#N](https://github.com/pytorch/pytorch/pull/N))` form. Use Markdown only, with no HTML tables or tags. Releases 2.7 through 2.15 used an HTML `<table>`, which forced `<code>` and `<strong>` because GitHub does not render Markdown inside HTML blocks; don't copy that style.
+- Save the list in `<version>/highlights.md`, which `merge.py` reads, so a later regeneration keeps it. Then replace the `TODO` in `final.md` with the same text, since this skill does not re-run `merge.py`.
+- Base the highlights on the release blog when one exists. If you draft them yourself, start the list with a line marking it as an AI-generated proposal for the release manager to replace or approve.
 
 ### Step 7: Report
 
 Tell the user:
-- That `final.md` was generated and the Step 2 reconciliation passed (X/X PRs, 0 missing, 0 extra).
+- That `final.md` was generated and the Step 2 reconciliation passed (entry counts match, links as expected, references and size under GitHub's limits).
 - Any Step 3 PR-content mismatches found and how each was resolved (fixed / deleted / needs-your-input).
 - A summary of Step 4 edits (roughly how many, notable internal-reference removals).
 - Do **not** commit unless asked.
@@ -195,4 +167,4 @@ Tell the user:
 | `<version>/commitlist.csv` | Source of truth for which PRs belong to the release; use to confirm wrong-link suspicions |
 | `.claude/skills/gen-release-notes/SKILL.md` | Entry format, category guidelines, GraphQL batch-fetch pattern |
 | `.claude/skills/categorize-miscategorized/SKILL.md` (Step 7a) | Full list of internal title-prefix tags to strip |
-| A prior `<version>/final.md` (e.g. `2.12.0`) | Reference for finished formatting incl. Highlights table |
+| A prior `<version>/final.md` (e.g. `2.15.0`) | Reference for finished formatting. Its Highlights are an HTML table; write new ones as a Markdown list (Step 6) |

@@ -175,7 +175,7 @@ All category headings must be present even if empty.
 - **improvements**: Can be condensed — summarize and group related changes.
 - **bug fixes**: Can be condensed.
 - **performance**: Can be condensed.
-- **docs**: Can be condensed.
+- **docs**: Documentation-only changes. Like `not user facing`, this section is kept in the worksheet for reviewers but dropped from the published release notes. If a docs change tells users something they must act on (a behavior to avoid, a migration path, a known limitation of a new or deprecated API), add it to the entry for that change, or write an entry in the section where it belongs.
 - **devs**: Changes that affect people who build PyTorch from source, develop in it, or extend it, can be condensed.
 - **not user facing**: List items here so reviewers can verify, but these will be dropped from the final merged release notes. Usually this includes refactors with no behavior change, dead-code or duplicate-code removal with no user-visible effect, test/CI/lint-only changes, and changes confined to private APIs. An API is public if it is documented on the live docs site (docs.pytorch.org) or reachable without underscores (a config path, an env var, or `torch.compile(options=...)`); underscore APIs that past release notes already list (e.g. `torch._scaled_mm`, `torch._int_mm`) also count as public. Changes to other private APIs go here, or in `### devs` if they matter to people extending PyTorch.
 - **security**: Security-related fixes.
@@ -184,6 +184,8 @@ Format each entry as:
 ```
 - Description of the change ([#NNNNN](https://github.com/pytorch/pytorch/pull/NNNNN))
 ```
+
+When an entry groups several PRs, list every one of them in the worksheet, and put the most representative first: the PR that adds the user-visible change, then the ones a reader is most likely to want. GitHub links only the first 500 PR references in a release, so the published notes (`merge.py`) keep only the first three links of each `bc breaking`, `deprecation` and `new features` entry and no links in the other sections. Write each entry so it reads well without its links.
 
 For bc breaking, deprecation, and new features, each entry MUST be polished and clear for end users. For the other sections, you do NOT need to polish every entry — summarize and group related changes where it makes sense.
 

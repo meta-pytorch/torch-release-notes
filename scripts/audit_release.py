@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Audit a release for new public APIs and unannounced BC-breaking changes.
+
+Writes a Markdown report covering the two audits from the release-notes
+runbook:
+
+1. Public API allowlists. Lists every line added between the base release and
+   the new release branch to the files that let undocumented or broken APIs
+   through: test/allowlist_for_publicAPI.json, test/test_public_bindings.py
+   and docs/source/conf.py. Each addition names the PR that made it.
+2. BC-linter suppressions. Lists every PR in the release's commit list that
+   carries the suppress-bc-linter label (or a BC-breaking label) and says
+   whether a worksheet already has a bc breaking entry for it.
+
+Each finding names the PR's author, so a follow-up can tag them on the
+release's review issue. The report is input for the agent drafting the notes:
+it is not committed. Findings resolved in the notes stay in the worksheets;
+the rest become audit items on the review issue.
+
+It needs only local data: a pytorch/pytorch checkout with both refs, the
+version's commitlist.csv, and the commit cache (results/data.json) that holds
+each PR's labels.
+
+Usage:
+    python3 scripts/audit_release.py 2.16.0 --pytorch-repo ../pytorch \\
+        --base v2.15.0 --release origin/release/2.16 -o /tmp/audit-2.16.0.md
+"""
+
+import argparse
+import csv
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ALLOWLIST_FILES = [
+    "test/allowlist_for_publicAPI.json",
+    "test/test_public_bindings.py",
+    "docs/source/conf.py",
+]
+BC_LABELS = {"suppress-bc-linter", "topic: bc breaking", "topic: bc_breaking", "module: bc-breaking"}
+PR_RESOLVED = re.compile(r"Pull Request resolved: https://github.com/pytorch/pytorch/pull/([0-9]+)")
+PR_TITLE = re.compile(r"\(#(\d+)\)\s*$")
+PR_REF = re.compile(r"(?:pull/|#)(\d{5,7})\b")
+SECTION = re.compile(r"^###\s+(.+?)\s*$")
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+
+
+def allowlist_additions(repo: Path, base: str, release: str) -> dict[str, list[tuple[str, str, list[str]]]]:
+    """For each file: (pr, title, added lines) per commit that added lines."""
+    merge_base = git(repo, "merge-base", base, release).strip()
+    report = {}
+    for path in ALLOWLIST_FILES:
+        entries = []
+        shas = git(repo, "log", "--reverse", "--format=%H", f"{merge_base}..{release}", "--", path).split()
+        for sha in shas:
+            msg = git(repo, "log", "-1", "--format=%s%n%b", sha)
+            title = msg.split("\n", 1)[0]
+            m = PR_RESOLVED.search(msg) or PR_TITLE.search(title)
+            diff = git(repo, "show", "--format=", "-U0", "--no-renames", sha, "--", path)
+            added = [
+                line[1:].rstrip()
+                for line in diff.splitlines()
+                if line.startswith("+") and not line.startswith("+++") and line[1:].strip()
+            ]
+            if added:
+                entries.append((m.group(1) if m else sha[:12], title, added))
+        report[path] = entries
+    return report
+
+
+def pr_authors(commitlist: Path) -> dict[str, str]:
+    csv.field_size_limit(sys.maxsize)
+    with commitlist.open() as f:
+        return {(r.get("pr_link") or "").rsplit("/", 1)[-1]: r.get("author") or "" for r in csv.DictReader(f)}
+
+
+def bc_candidates(commitlist: Path, cache: Path) -> list[dict]:
+    csv.field_size_limit(sys.maxsize)
+    data = json.loads(cache.read_text())
+    out = {}
+    with commitlist.open() as f:
+        for row in csv.DictReader(f):
+            labels = set((data.get(row["commit_hash"]) or {}).get("labels") or [])
+            hit = labels & BC_LABELS
+            if hit:
+                pr = (row.get("pr_link") or "").rsplit("/", 1)[-1]
+                out[pr] = {"pr": pr, "title": row["title"], "category": row["category"], "labels": sorted(hit),
+                           "author": row.get("author") or ""}
+    return list(out.values())
+
+
+def worksheet_sections(version_dir: Path) -> dict[str, list[tuple[str, str]]]:
+    """PR number -> [(area, section)] across todo/ and done/."""
+    where = {}
+    files = sorted(version_dir.glob("todo/result_*.md")) + sorted(version_dir.glob("done/result_*.md"))
+    for ws in files:
+        area = ws.stem.removeprefix("result_")
+        section = None
+        for line in ws.read_text().splitlines():
+            m = SECTION.match(line)
+            if m:
+                section = m.group(1).lower()
+                continue
+            for pr in set(PR_REF.findall(line)):
+                places = where.setdefault(pr, [])
+                if (area, section) not in places:
+                    places.append((area, section))
+    return where
+
+
+def render(version: str, base: str, release: str, additions, bc, where, authors) -> str:
+    lines = [f"# {version} release audit", ""]
+    lines += [
+        f"Generated by `scripts/audit_release.py` comparing `{base}` with `{release}`.",
+        "Each finding needs a human decision; the script only collects evidence.",
+        "",
+        "## 1. Public API allowlist additions",
+        "",
+        "Nothing should be added to `public_allowlist` or to `allowlist_for_publicAPI.json`;",
+        "entries added to `private_allowlist` must be private; `torch_C_allowlist_superset`",
+        "should only grow for real new public APIs; every entry added to the",
+        "`coverage_ignore_*` lists in `docs/source/conf.py` means an API ships undocumented.",
+        "",
+    ]
+    for path, entries in additions.items():
+        lines.append(f"### `{path}`")
+        lines.append("")
+        if not entries:
+            lines += ["No additions.", ""]
+            continue
+        for pr, title, added in entries:
+            ref = f"[#{pr}](https://github.com/pytorch/pytorch/pull/{pr})" if pr.isdigit() else pr
+            author = f" (@{authors[pr]})" if authors.get(pr) else ""
+            lines.append(f"- {ref}{author} {title}")
+            lines.append("  ```")
+            lines += [f"  {a}" for a in added[:15]]
+            if len(added) > 15:
+                lines.append(f"  ... {len(added) - 15} more lines")
+            lines.append("  ```")
+        lines.append("")
+    lines += [
+        "## 2. BC-linter suppressions and BC-breaking labels",
+        "",
+        "Each PR below either suppressed the BC linter or carries a BC-breaking label.",
+        "Confirm it really is not BC-breaking, or make sure a `bc breaking` entry explains it.",
+        "",
+        "| PR | Author | Title | Labels | Where it is in the notes |",
+        "|---|---|---|---|---|",
+    ]
+    for c in bc:
+        places = where.get(c["pr"], [])
+        in_bc = any(section == "bc breaking" for _, section in places)
+        place = "; ".join(f"`{a}` / {s}" for a, s in places) or "**not in any worksheet**"
+        flag = "" if in_bc else " ⚠️"
+        title = c["title"].replace("|", "\\|")
+        author = f"@{c['author']}" if c["author"] else ""
+        lines.append(f"| [#{c['pr']}](https://github.com/pytorch/pytorch/pull/{c['pr']}) | {author} | {title} | {', '.join(c['labels'])} | {place}{flag} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("version")
+    parser.add_argument("--pytorch-repo", required=True, type=Path)
+    parser.add_argument("--base", required=True, help="previous release tag, e.g. v2.15.0")
+    parser.add_argument("--release", required=True, help="new release ref, e.g. origin/release/2.16")
+    parser.add_argument("--commitlist", type=Path, help="default: <version>/commitlist.csv")
+    parser.add_argument("--cache", type=Path, help="default: <pytorch-repo>/scripts/release_notes/results/data.json")
+    parser.add_argument("-o", "--output", type=Path, help="default: stdout")
+    args = parser.parse_args()
+
+    version_dir = Path(args.version)
+    commitlist = args.commitlist or version_dir / "commitlist.csv"
+    additions = allowlist_additions(args.pytorch_repo, args.base, args.release)
+    bc = bc_candidates(commitlist, args.cache or args.pytorch_repo / "scripts/release_notes/results/data.json")
+    report = render(version_dir.name, args.base, args.release, additions, bc, worksheet_sections(version_dir),
+                    pr_authors(commitlist))
+    if args.output:
+        args.output.write_text(report)
+    else:
+        print(report)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

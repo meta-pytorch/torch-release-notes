@@ -11,10 +11,15 @@ def get_arg_parser():
     parser = argparse.ArgumentParser(
         prog='merge',
         description='Merges a directory of results .md files into a single .md file')
-    parser.add_argument('-d', '--dir', required=True)
+    parser.add_argument('-d', '--dir', required=True, action='append',
+                        help='directory of result_*.md worksheets; repeat to merge '
+                             'several (e.g. -d 2.16.0/todo -d 2.16.0/done)')
     parser.add_argument('-o', '--output', required=True)
     parser.add_argument('-v', '--version', default=None,
                         help='release version for the title (default: inferred from --dir)')
+    parser.add_argument('--short-links', action='store_true',
+                        help='write PR links as #N, which GitHub renders as links; '
+                             'use for the published release body, which has a size limit')
     return parser
 
 
@@ -88,6 +93,30 @@ def render_heading_commit(commit):
     return "\n".join([f"### {lines[0]}"] + lines[1:])
 
 
+# GitHub turns only the first 500 issue and PR references in a release into
+# links; past that they render as plain text. So the published notes link at
+# most three PRs per entry, and only for the sections readers check most. The
+# worksheets keep every PR, most representative first.
+MAX_PR_LINKS = {"bc breaking": 3, "deprecation": 3, "new features": 3}
+PR_REF = r'(?:\[#\d+\]\(https://github\.com/pytorch/pytorch/pull/\d+\)|#\d+)'
+PR_LINK_GROUP = re.compile(r' ?\((' + PR_REF + r'(?:,\s*' + PR_REF + r')*)\)')
+
+
+def cap_pr_links(commit, max_links):
+    # Only the entry's first paragraph carries its PR list ("- Summary (#1, #2)");
+    # PR mentions in a BC entry's explanation or code are left alone.
+    head, sep, body = commit.partition("\n\n")
+    kept = 0
+
+    def keep_first(match):
+        nonlocal kept
+        refs = re.findall(PR_REF, match.group(1))[:max(0, max_links - kept)]
+        kept += len(refs)
+        return f" ({', '.join(refs)})" if refs else ""
+
+    return PR_LINK_GROUP.sub(keep_first, head) + sep + body
+
+
 def render_commit(commit):
     # `commit` is the rendered markdown for a single list item. Emit it as a
     # bullet, indenting every continuation line by 2 spaces so nested paragraphs
@@ -102,7 +131,8 @@ def render_commit(commit):
 
 def write_output(per_category_commits, output_filename, version="X.x.x", highlights="TODO"):
     # defines the order in which these are written in the output file + nicely formatted name
-    # note that "not user facing" is intentionally left out
+    # note that "docs" and "not user facing" are intentionally left out: worksheets
+    # keep them for reviewers, but documentation-only changes are not published
     category_order = [
         ("bc breaking", "Backwards Incompatible Changes"),
         ("deprecation", "Deprecations"),
@@ -110,7 +140,6 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         ("improvements", "Improvements"),
         ("bug fixes", "Bug Fixes"),
         ("performance", "Performance"),
-        ("docs", "Documentation"),
         ("security", "Security"),
         ("devs", "Developers"),
     ]
@@ -240,14 +269,16 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         f.write("- [Improvements](#improvements)\n")
         f.write("- [Bug fixes](#bug-fixes)\n")
         f.write("- [Performance](#performance)\n")
-        f.write("- [Documentation](#documentation)\n")
         f.write("- [Security](#security)\n")
         f.write("- [Developers](#developers)\n\n")
         f.write("# Highlights\n\n")
         f.write(f"{highlights}\n\n")
         f.write("For more details about these highlighted features, you can look "
                 "at the release blogpost. Below are the full release notes for this "
-                "release.\n\n")
+                "release. Backwards incompatible changes, deprecations and new features "
+                "link up to three of their pull requests; every pull request in the "
+                "release is listed by area in the [release notes worksheets]"
+                f"(https://github.com/meta-pytorch/torch-release-notes/tree/main/{version}).\n\n")
 
         for cat_short_name, cat_nice_name in category_order:
             f.write(f"# {cat_nice_name}\n\n")
@@ -265,7 +296,8 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
                 nice_module_name = module_name_mapping[module_name]
                 f.write(f"## {nice_module_name}\n\n")
                 render = render_heading_commit if cat_short_name in ("bc breaking", "deprecation") else render_commit
-                rendered = [render(c) for c in cat_commits[module_name]]
+                max_links = MAX_PR_LINKS.get(cat_short_name, 0)
+                rendered = [render(cap_pr_links(c, max_links)) for c in cat_commits[module_name]]
                 # if any entry spans multiple lines, render a "loose" list with a
                 # blank line between every item so markdown stays well-formed
                 loose = any("\n" in r for r in rendered)
@@ -279,27 +311,39 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
 
 
 def main(args):
-    md_pattern = os.path.join(args.dir, "result_*.md")
-    md_filenames = glob.glob(md_pattern)
     per_module_commits = {}
-    for md_filename in md_filenames:
-        with open(md_filename, 'r') as f:
-            md_text = f.read()
-        module_name, commit_info = parse_result_md(md_text)
-        per_module_commits[module_name] = commit_info
+    module_source = {}
+    for worksheet_dir in args.dir:
+        for md_filename in sorted(glob.glob(os.path.join(worksheet_dir, "result_*.md"))):
+            with open(md_filename, 'r') as f:
+                md_text = f.read()
+            module_name, commit_info = parse_result_md(md_text)
+            # an area must live in exactly one directory (todo/ and done/ are
+            # disjoint), otherwise one copy would silently replace the other
+            assert module_name not in per_module_commits, (
+                f"area {module_name} appears in both {module_source[module_name]} and {md_filename}")
+            per_module_commits[module_name] = commit_info
+            module_source[module_name] = md_filename
     per_category_commits = sort_commits_by_category(per_module_commits)
+    version_dir = os.path.dirname(os.path.normpath(args.dir[0]))
     # infer the version (e.g. "2.13.0") from the parent dir of the worksheets,
     # unless overridden explicitly
     version = args.version
     if version is None:
-        version = os.path.basename(os.path.dirname(os.path.normpath(args.dir))) or "X.x.x"
+        version = os.path.basename(version_dir) or "X.x.x"
     # highlights live in <version dir>/highlights.md so regenerating keeps them
-    highlights_path = os.path.join(os.path.dirname(os.path.normpath(args.dir)), "highlights.md")
+    highlights_path = os.path.join(version_dir, "highlights.md")
     highlights = "TODO"
     if os.path.exists(highlights_path):
         with open(highlights_path, 'r') as f:
             highlights = f.read().strip()
     write_output(per_category_commits, args.output, version, highlights)
+    if args.short_links:
+        with open(args.output) as f:
+            text = f.read()
+        text = re.sub(r'\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)', r'#\1', text)
+        with open(args.output, 'w') as f:
+            f.write(text)
 
 
 if __name__ == "__main__":

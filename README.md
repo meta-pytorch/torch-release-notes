@@ -14,9 +14,78 @@ The file structure is as follows:
 - LICENSE
 - README.md   (this file)
 
-For those editing release notes, you can use the Claude skill `gen-release-notes` to complete an individual worksheet.
+## How a release's notes are made
 
-For the release manager, the runbook is located [here](https://docs.google.com/document/d/1sb1XuMOUf5gj-7GEp_bId5VP47pqHXCw796iogPFuGM/edit?tab=t.0). The scripts for generating all the relevant artifacts are in https://github.com/pytorch/pytorch/tree/main/scripts/release_notes, or you can try using the `gen-commitlist` Claude skill.
+Starting with 2.16, the release-notes owner drafts the whole release with the
+Claude skill `draft-release-notes`, and all review happens on one GitHub issue
+in this repo. Nobody needs to be messaged individually: every request,
+question and reminder goes on the issue, tagging the people concerned.
+
+**Before you start:** a checkout of this repo and of pytorch/pytorch, `gh`
+logged in, and Python with `requests` and `marko`.
+
+**At the branch cut**
+1. Run `/draft-release-notes X.Y.0` in this repo. It finds the base tag, the
+   cut commit and both release trackers, asks you to confirm them and the
+   review deadline (about a week), then drafts every area's worksheet in
+   `X.Y.0/todo/`, adds cherry-picks, runs the public API and BC audits,
+   proposes Highlights (`highlights.md`, marked AI-generated), and generates
+   `final.md`. It also writes the review issue's body and a short
+   announcement.
+2. Review the draft. Read the BC-breaking, deprecation and new-feature entries
+   in `final.md` closely. Fix things in the worksheets, never in `final.md`.
+3. Merge the draft PR, then open the review issue
+   (`[X.Y.0] Release notes review`) with the `gh issue create` command the
+   skill gives you. The issue links each area's worksheet, tags up to three
+   suggested owners per area, and lists audit items, each tagging the PR author
+   who needs to act. Owners are the people tied to the most of the area's
+   published PRs: as owner of the PR's label in pytorch/pytorch's
+   `OWNERSHIP.yaml`, as an approver, or as a CODEOWNERS owner of its files.
+4. Post the announcement everywhere the release notes are announced. It only
+   points to the issue.
+
+**During the review window**
+5. Area owners fix their worksheet, resolve its `<!-- REVIEW: ... -->`
+   comments, move it from `todo/` to `done/`, and open a PR that mentions the
+   issue. Review and merge with one approval. Owners who can't review say so
+   on the issue, and anyone who knows the area can take it. Areas nobody
+   reviews ship as drafted.
+6. Every few days, run `/draft-release-notes X.Y.0 --refresh`. It adds new
+   cherry-picks, moves PRs listed in `miscategorized.md`, reruns the audits and
+   checks, regenerates `final.md`, and updates the issue's status table. Near
+   the deadline it also writes a reminder comment that tags the owners of
+   areas still in `todo/`.
+
+**Before release day**
+7. Replace the AI-generated Highlights with the release blog's highlights, or
+   approve them by deleting the AI-generated line.
+8. Ask for the final review of Highlights, BC-breaking changes, deprecations
+   and new features in a comment on the issue, tagging the reviewer.
+9. Run `/draft-release-notes X.Y.0 --finalize`. It refreshes once more, fails
+   while any REVIEW comment or the AI-generated line remains, and regenerates
+   `final.md` as the release body: PR links as `#N`, under GitHub's 125,000
+   characters and 500 PR references.
+
+**Release day**
+10. Paste `final.md` into a draft GitHub release, check the rendering, publish
+    it at the button-press meeting, and close the issue.
+
+### What's in the notes
+
+Worksheets list every PR in the release. `final.md` links at most three PRs
+per BC-breaking, deprecation and new-feature entry and none elsewhere, because
+GitHub renders only the first 500 PR references in a release as links. The
+`docs` and `not user facing` sections stay in the worksheets for reviewers but
+aren't published. `final.md` is regenerated with
+`python merge.py -d X.Y.0/todo -d X.Y.0/done -o X.Y.0/final.md` and checked
+with `python3 scripts/check_notes.py X.Y.0`.
+
+The single-step skills (`gen-commitlist`, `gen-release-notes`,
+`categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`) still
+work on their own. The scripts for generating the commit list are in
+https://github.com/pytorch/pytorch/tree/main/scripts/release_notes. The manual
+runbook used through 2.15 is
+[here](https://docs.google.com/document/d/1sb1XuMOUf5gj-7GEp_bId5VP47pqHXCw796iogPFuGM/edit?tab=t.0).
 
 ## Audit release-branch coverage
 

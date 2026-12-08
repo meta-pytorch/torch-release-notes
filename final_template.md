@@ -6,7 +6,6 @@
 - [Improvements](#improvements)
 - [Bug fixes](#bug-fixes)
 - [Performance](#performance)
-- [Documentation](#documentation)
 - [Developers](#developers)
 - [Security](#security)
 
@@ -104,9 +103,6 @@ torch.onnx.export(model, args, kwargs=kwargs, dynamo=True)
 <same ordering as in new features>
 
 # Performance
-<same ordering as in new features>
-
-# Documentation
 <same ordering as in new features>
 
 # Security
