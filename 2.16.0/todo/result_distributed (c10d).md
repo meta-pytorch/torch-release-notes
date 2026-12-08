@@ -15,7 +15,8 @@ know this area better than the draft does. Please:
 4. Skim `### not user facing`: promote anything users will notice.
 5. Move PRs that belong to another area to `2.16.0/miscategorized.md`.
 6. When you are done, move this file from `todo/` to `done/` and open a pull
-   request. One approving review is enough to merge.
+   request that mentions the `[2.16.0] Release notes review` issue. One
+   approving review is enough to merge. Ask questions on that issue.
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,

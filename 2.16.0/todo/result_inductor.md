@@ -15,7 +15,8 @@ know this area better than the draft does. Please:
 4. Skim `### not user facing`: promote anything users will notice.
 5. Move PRs that belong to another area to `2.16.0/miscategorized.md`.
 6. When you are done, move this file from `todo/` to `done/` and open a pull
-   request. One approving review is enough to merge.
+   request that mentions the `[2.16.0] Release notes review` issue. One
+   approving review is enough to merge. Ask questions on that issue.
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,
@@ -240,6 +241,8 @@ for that change instead.
 - [inductor] Remove the cudagraph annotation block from FxGraphHashDetails ([#206994](https://github.com/pytorch/pytorch/pull/206994))
 - [inductor] Trim check_for_mutation's comment to the invariant ([#204531](https://github.com/pytorch/pytorch/pull/204531))
 - Let `flex_gemm` output transforms compose with captured tensors, auxiliary outputs and varlen-M reductions, and fix varlen-M grouped reductions writing every expert's rows at offset 0 ([#201127](https://github.com/pytorch/pytorch/pull/201127))
+- Revert Inductor cache-key prefetching at `torch.compile()` time; the change was already reverted on release/2.15, so 2.15.0 never had it ([#202167](https://github.com/pytorch/pytorch/pull/202167))
+- `TritonBundler`/`FxGraphCache` refactor stack, reverted by #205930 before the cut; no net change ([#205784](https://github.com/pytorch/pytorch/pull/205784), [#205785](https://github.com/pytorch/pytorch/pull/205785), [#205786](https://github.com/pytorch/pytorch/pull/205786), [#205930](https://github.com/pytorch/pytorch/pull/205930))
 ### security
 - Parse compiler bisector state files with `ast.literal_eval` instead of `eval`, so a state file can no longer execute code ([#205235](https://github.com/pytorch/pytorch/pull/205235))
   <!-- REVIEW: Hardening with no known exploit; security or improvements? -->

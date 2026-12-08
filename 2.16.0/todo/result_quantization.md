@@ -15,7 +15,8 @@ know this area better than the draft does. Please:
 4. Skim `### not user facing`: promote anything users will notice.
 5. Move PRs that belong to another area to `2.16.0/miscategorized.md`.
 6. When you are done, move this file from `todo/` to `done/` and open a pull
-   request. One approving review is enough to merge.
+   request that mentions the `[2.16.0] Release notes review` issue. One
+   approving review is enough to merge. Ask questions on that issue.
 
 Sections (keep all headings, even empty ones): bc breaking, deprecation, new
 features, improvements, bug fixes, performance, docs, devs, not user facing,
@@ -80,4 +81,5 @@ for that change instead.
 - Include headers for symbols previously reached through `ATen/Context.h` ([#200675](https://github.com/pytorch/pytorch/pull/200675))
 - Enable Clang builds on AArch64 in CI, with a small source fix in quantized `embedding_bag` ([#198642](https://github.com/pytorch/pytorch/pull/198642))
 - Add the CuTeDSL `blockscaled_tma` MXFP8 quantization kernel, reachable only through private wrappers in this PR ([#198947](https://github.com/pytorch/pytorch/pull/198947))
+- `HistogramObserver` range search change, backed out by #200604 before the cut; no net change ([#199981](https://github.com/pytorch/pytorch/pull/199981), [#200604](https://github.com/pytorch/pytorch/pull/200604))
 ### security
