@@ -46,7 +46,7 @@ security. Everything except "not user facing" is published.
   ```
 ### deprecation
 ### new features
-- Run AOTInductor models as CUDA graphs: compile with `inductor_configs={"aot_inductor.cudagraphs": True}`, then call `run_with_lazy_cuda_graphs` on the loaded model (also in C++ and the C API). Each new input shape runs eagerly once, then is captured and replayed; models unsafe to capture fail to compile with the reason ([#202227](https://github.com/pytorch/pytorch/pull/202227), [#202228](https://github.com/pytorch/pytorch/pull/202228), [#202229](https://github.com/pytorch/pytorch/pull/202229), [#202231](https://github.com/pytorch/pytorch/pull/202231), [#203116](https://github.com/pytorch/pytorch/pull/203116))
+- Run AOTInductor models as CUDA graphs: compile with `inductor_configs={"aot_inductor.cudagraphs": True}`, then call `run_with_lazy_cuda_graphs` on the loaded model (also in C++ and the C API). Each new input shape runs eagerly once, then is captured and replayed; models unsafe to capture fail to compile with the reason ([#202229](https://github.com/pytorch/pytorch/pull/202229), [#202231](https://github.com/pytorch/pytorch/pull/202231), [#202228](https://github.com/pytorch/pytorch/pull/202228), [#202227](https://github.com/pytorch/pytorch/pull/202227), [#203116](https://github.com/pytorch/pytorch/pull/203116))
 - Load and run AOTInductor packages on PrivateUse1 (out-of-tree) devices ([#204396](https://github.com/pytorch/pytorch/pull/204396))
 ### improvements
 - Support `torch.bmm` with `out_dtype` and ops that return tensor lists in AOTInductor and `cpp_wrapper` ([#202979](https://github.com/pytorch/pytorch/pull/202979), [#202687](https://github.com/pytorch/pytorch/pull/202687))

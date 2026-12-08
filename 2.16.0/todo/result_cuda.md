@@ -58,7 +58,7 @@ security. Everything except "not user facing" is published.
   <!-- REVIEW: Needs two GPUs; not run, error text from the diff. -->
 ### deprecation
 ### new features
-- Add `MemPool.from_py_allocator` for Python allocator callbacks, and `torch.cuda.LocalizedAllocator` for one locality domain of a multi-domain GPU (`cuda.bindings` 13.4+) ([#199638](https://github.com/pytorch/pytorch/pull/199638), [#200427](https://github.com/pytorch/pytorch/pull/200427), [#199127](https://github.com/pytorch/pytorch/pull/199127), [#205928](https://github.com/pytorch/pytorch/pull/205928))
+- Add `MemPool.from_py_allocator` for Python allocator callbacks, and `torch.cuda.LocalizedAllocator` for one locality domain of a multi-domain GPU (`cuda.bindings` 13.4+) ([#199638](https://github.com/pytorch/pytorch/pull/199638), [#199127](https://github.com/pytorch/pytorch/pull/199127), [#200427](https://github.com/pytorch/pytorch/pull/200427), [#205928](https://github.com/pytorch/pytorch/pull/205928))
 - Add `torch.cuda.execute_on_streams` to fork work across streams, including green-context ones, and join it ([#199128](https://github.com/pytorch/pytorch/pull/199128))
 - Add `torch.cuda.HostMemPool` to route a thread's pinned host allocations to its own pool ([#200762](https://github.com/pytorch/pytorch/pull/200762))
 - Add stream-ordered `GdsFile.load_storage_async`/`save_storage_async`; `load_storage`/`save_storage` now sync the current stream and return bytes moved ([#197571](https://github.com/pytorch/pytorch/pull/197571))

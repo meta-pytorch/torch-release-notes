@@ -72,7 +72,7 @@ security. Everything except "not user facing" is published.
 ### deprecation
 ### new features
 - Add `torch.linalg.eig`, `torch.linalg.eigvals` and `adaptive_avg_pool3d` on MPS ([#201244](https://github.com/pytorch/pytorch/pull/201244), [#201754](https://github.com/pytorch/pytorch/pull/201754))
-- Support MXFP8 and NVFP4 in `scaled_mm` and add `scaled_grouped_mm` on MPS, with `float8_e8m0fnu` and `float4_e2m1fn_x2` dtypes ([#205758](https://github.com/pytorch/pytorch/pull/205758), [#205759](https://github.com/pytorch/pytorch/pull/205759), [#206066](https://github.com/pytorch/pytorch/pull/206066), [#206519](https://github.com/pytorch/pytorch/pull/206519), [#205690](https://github.com/pytorch/pytorch/pull/205690))
+- Support MXFP8 and NVFP4 in `scaled_mm` and add `scaled_grouped_mm` on MPS, with `float8_e8m0fnu` and `float4_e2m1fn_x2` dtypes ([#205758](https://github.com/pytorch/pytorch/pull/205758), [#206066](https://github.com/pytorch/pytorch/pull/206066), [#205690](https://github.com/pytorch/pytorch/pull/205690), [#205759](https://github.com/pytorch/pytorch/pull/205759), [#206519](https://github.com/pytorch/pytorch/pull/206519))
 ### improvements
 - Add MPS `legendre_polynomial_p`, `airy_ai` and `segment_reduce` ([#195226](https://github.com/pytorch/pytorch/pull/195226), [#195264](https://github.com/pytorch/pytorch/pull/195264), [#197014](https://github.com/pytorch/pytorch/pull/197014))
 - Support fp8 dtypes, Helion kernels and large fused kernels in `torch.compile` on MPS ([#206056](https://github.com/pytorch/pytorch/pull/206056), [#204352](https://github.com/pytorch/pytorch/pull/204352), [#202180](https://github.com/pytorch/pytorch/pull/202180))
