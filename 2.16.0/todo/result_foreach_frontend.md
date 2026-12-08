@@ -32,7 +32,7 @@ for that change instead.
 ### bug fixes
 - Support unsigned integer dtypes in CUDA `_foreach_copy_`, and fix a segfault in `_foreach_copy` with mismatched list lengths and in-place foreach ops on complex inputs under `torch.compile` ([#199172](https://github.com/pytorch/pytorch/pull/199172), [#196085](https://github.com/pytorch/pytorch/pull/196085), [#201839](https://github.com/pytorch/pytorch/pull/201839))
 ### performance
-- Fuse CUDA `_foreach_add` and `_foreach_sub` for `float32` lists mixed with `float16` or `bfloat16` lists ([#203910](https://github.com/pytorch/pytorch/pull/203910), [#205360](https://github.com/pytorch/pytorch/pull/205360))
+- Enable the foreach fast path on CUDA `_foreach_add` and `_foreach_sub` for `float32` lists mixed with `float16` or `bfloat16` lists ([#203910](https://github.com/pytorch/pytorch/pull/203910), [#205360](https://github.com/pytorch/pytorch/pull/205360))
 ### docs
 ### devs
 ### not user facing
