@@ -178,7 +178,7 @@ Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still
 
 `# Highlights` in `final.md` is a `TODO` placeholder with no worksheet source. If the user wants it filled:
 
-- Write the highlights as a Markdown bullet list of one-line items, each led by a bold phrase and ending with links to its key PRs in the usual `([#N](https://github.com/pytorch/pytorch/pull/N))` form. Use Markdown only, with no HTML tables or tags. Releases 2.12 through 2.15 used an HTML `<table>`, which forced `<code>` and `<strong>` because GitHub does not render Markdown inside HTML blocks; don't copy that style.
+- Write the highlights as a Markdown bullet list of one-line items, each led by a bold phrase and ending with links to its key PRs in the usual `([#N](https://github.com/pytorch/pytorch/pull/N))` form. Use Markdown only, with no HTML tables or tags. Releases 2.7 through 2.15 used an HTML `<table>`, which forced `<code>` and `<strong>` because GitHub does not render Markdown inside HTML blocks; don't copy that style.
 - Save the list in `<version>/highlights.md`, which `merge.py` reads, so a later regeneration keeps it. Then replace the `TODO` in `final.md` with the same text, since this skill does not re-run `merge.py`.
 - Base the highlights on the release blog when one exists. If you draft them yourself, start the list with a line marking it as an AI-generated proposal for the release manager to replace or approve.
 
