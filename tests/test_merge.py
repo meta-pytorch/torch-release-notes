@@ -1,9 +1,11 @@
 import contextlib
 import io
+import os
+import tempfile
 import unittest
 
 with contextlib.redirect_stdout(io.StringIO()):
-    from merge import cap_pr_links
+    from merge import cap_pr_links, write_output
 
 
 def link(n):
@@ -35,6 +37,27 @@ class CapPrLinksTest(unittest.TestCase):
     def test_text_in_parentheses_is_not_a_link_group(self):
         entry = f"Fix `f(x)` for empty inputs (see the docs) ({link(1)})"
         self.assertEqual(cap_pr_links(entry, 0), "Fix `f(x)` for empty inputs (see the docs)")
+
+
+class WriteOutputTest(unittest.TestCase):
+    def render(self, per_category_commits):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "final.md")
+            with contextlib.redirect_stdout(io.StringIO()):
+                write_output(per_category_commits, path, version="9.9.0")
+            with open(path) as f:
+                return f.read()
+
+    def test_docs_and_not_user_facing_are_not_published(self):
+        text = self.render({
+            "bug fixes": {"python_frontend": [f"Fix a crash ({link(1)})\n"]},
+            "docs": {"python_frontend": [f"Fix a docstring ({link(2)})\n"]},
+            "not user facing": {"python_frontend": [f"Refactor ({link(3)})\n"]},
+        })
+        self.assertIn("- Fix a crash", text)
+        self.assertNotIn("Documentation", text)
+        self.assertNotIn("docstring", text)
+        self.assertNotIn("Refactor", text)
 
 
 if __name__ == "__main__":

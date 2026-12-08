@@ -29,8 +29,10 @@ regenerated from the worksheets with
 and checked with `python3 scripts/check_notes.py <version>`. Worksheets list
 every PR; `final.md` links at most three per BC-breaking, deprecation and
 new-feature entry and none elsewhere, because GitHub renders only the first
-500 PR references in a release as links. Adding `--short-links` writes the
-links as `#N`; that version of `final.md` is the published release body.
+500 PR references in a release as links. The `docs` and `not user facing`
+sections stay in the worksheets for reviewers but are not published. Adding
+`--short-links` writes the links as `#N`; that version of `final.md` is the
+published release body.
 
 The single-step skills (`gen-commitlist`, `gen-release-notes`,
 `categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`) still

@@ -131,7 +131,8 @@ def render_commit(commit):
 
 def write_output(per_category_commits, output_filename, version="X.x.x", highlights="TODO"):
     # defines the order in which these are written in the output file + nicely formatted name
-    # note that "not user facing" is intentionally left out
+    # note that "docs" and "not user facing" are intentionally left out: worksheets
+    # keep them for reviewers, but documentation-only changes are not published
     category_order = [
         ("bc breaking", "Backwards Incompatible Changes"),
         ("deprecation", "Deprecations"),
@@ -139,7 +140,6 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         ("improvements", "Improvements"),
         ("bug fixes", "Bug Fixes"),
         ("performance", "Performance"),
-        ("docs", "Documentation"),
         ("security", "Security"),
         ("devs", "Developers"),
     ]
@@ -269,7 +269,6 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
         f.write("- [Improvements](#improvements)\n")
         f.write("- [Bug fixes](#bug-fixes)\n")
         f.write("- [Performance](#performance)\n")
-        f.write("- [Documentation](#documentation)\n")
         f.write("- [Security](#security)\n")
         f.write("- [Developers](#developers)\n\n")
         f.write("# Highlights\n\n")

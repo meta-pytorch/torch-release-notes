@@ -55,6 +55,7 @@ After this step, do not run `merge.py` again.
 4. **Loose-list spacing:** when any entry in a module block spans multiple lines, a blank line separates every bullet in that block (otherwise the markdown renders incorrectly).
 5. **Worksheet preamble filtered out:** the `## 1.`, `## 2.`, `## 3.` instruction headings from each worksheet must NOT appear — `parse_result_md` skips level-2 headings matching `^\d+\.`.
 6. **PR links capped:** `bc breaking`, `deprecation` and `new features` entries keep at most their first three PR links, and other entries have none (`MAX_PR_LINKS` and `cap_pr_links` in merge.py). GitHub renders only the first 500 PR references in a release as links.
+7. **No Documentation section:** `docs` entries, like `not user facing` ones, stay in the worksheets for reviewers but are not published. merge.py emits no `# Documentation` heading and no TOC link for it.
 
 If any is missing, put the fix in `merge.py` so it's reproducible, then re-run Step 1. These enhancements may be carried as uncommitted changes from a prior release, so verify `merge.py` isn't in a pre-enhancement state (`git status merge.py`) and commit it once confirmed.
 
@@ -70,11 +71,11 @@ python3 scripts/check_notes.py "<version>"
 - It checks that `final.md` links exactly the PRs merge.py keeps: up to three per `bc breaking`, `deprecation` and `new features` entry (the first three listed in the worksheet) and none in other sections. Every PR stays in the worksheets.
 - It fails when a worksheet has entries under a heading merge.py doesn't publish (e.g. a stray `Untopiced`): those entries are silently dropped. Surface them to the user; fixing them means recategorizing in the worksheet, which is outside this skill's scope.
 - It fails when the published body (with `#N` links) has more than 500 PR references, because GitHub renders only the first 500 as links, or more than 125,000 characters.
-- Confirm the top-level heading count is exactly 11 (title + Highlights + 9 sections):
+- Confirm the top-level heading count is exactly 10 (title + Highlights + 8 published sections; `docs` and `not user facing` are not published):
   ```bash
-  grep -cE '^# ' "<version>/final.md"   # expect 11
+  grep -cE '^# ' "<version>/final.md"   # expect 10
   ```
-  More than 11 means a multi-line entry's code fence or `#` line leaked out as a heading — fix that entry's indentation directly in `final.md`.
+  More than 10 means a multi-line entry's code fence or `#` line leaked out as a heading — fix that entry's indentation directly in `final.md`.
 
 Run this reconciliation **before** the editing steps. After Steps 3–4 you may intentionally delete or merge entries, so later count differences are expected only for those deliberate changes.
 
@@ -139,7 +140,7 @@ infence { next }
 ' "<version>/final.md"   # any output = a broken inline-code span to fix
 ````
 
-Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still 11 unless you intentionally added/removed a section). Optionally re-run `scripts/check_notes.py`, remembering that entry-count differences should now come **only** from entries you intentionally deleted or merged.
+Also re-check the heading count (`grep -cE '^# ' "<version>/final.md"` — still 10 unless you intentionally added/removed a section). Optionally re-run `scripts/check_notes.py`, remembering that entry-count differences should now come **only** from entries you intentionally deleted or merged.
 
 ### Step 6: Highlights (optional, last)
 

@@ -8,7 +8,7 @@ Checks:
 - no worksheet still has entries under "### Untopiced" or another section that
   merge.py would silently drop
 - level 1 headings outside code fences are exactly the title, Highlights and
-  the nine category sections
+  the eight published category sections
 - no line outside code fences has an odd number of backticks
 - the release body, with PR links shortened to #N and REVIEW comments
   removed, fits GitHub's size limit, and has at most 500 #N references
@@ -41,13 +41,12 @@ CATEGORY_HEADINGS = {
     "Improvements": "improvements",
     "Bug Fixes": "bug fixes",
     "Performance": "performance",
-    "Documentation": "docs",
     "Security": "security",
     "Developers": "devs",
 }
 PUBLISHED = set(CATEGORY_HEADINGS.values())
 HEADING_ENTRIES = {"bc breaking", "deprecation"}  # merge.py renders these as ### headings
-NOT_PUBLISHED = {"not user facing"}
+NOT_PUBLISHED = {"docs", "not user facing"}
 PR = re.compile(r"#(\d+)")
 FULL_LINK = re.compile(r"\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)")
 REVIEW = re.compile(r"[ \t]*<!-- REVIEW:.*?-->\n?", re.S)
@@ -55,7 +54,7 @@ AUTOLINK_REF = re.compile(r"(?<![\w/&])#\d+\b")
 INLINE_CODE = re.compile(r"`[^`]*`")
 GITHUB_RELEASE_LIMIT = 125_000
 GITHUB_LINKED_REFS = 500
-EXPECTED_H1 = 11
+EXPECTED_H1 = 10
 
 
 def lines_outside_fences(text: str):
