@@ -37,9 +37,10 @@ logged in, and Python with `requests` and `marko`.
 3. Merge the draft PR, then open the review issue
    (`[X.Y.0] Release notes review`) with the `gh issue create` command the
    skill gives you. The issue links each area's worksheet, tags up to three
-   suggested owners per area (from pytorch/pytorch's CODEOWNERS, plus frequent
-   approvers where CODEOWNERS is thin), and lists audit items, each tagging the
-   PR author who needs to act.
+   suggested owners per area, and lists audit items, each tagging the PR author
+   who needs to act. Owners are the people tied to the most of the area's
+   published PRs: as owner of the PR's label in pytorch/pytorch's
+   `OWNERSHIP.yaml`, as an approver, or as a CODEOWNERS owner of its files.
 4. Post the announcements. They only point to the issue.
 
 **During the review window**

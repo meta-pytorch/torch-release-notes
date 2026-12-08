@@ -288,9 +288,10 @@ python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
 ```
 
 It lists every area with published entries: its worksheet, status, REVIEW
-comments and BC entries, and up to three suggested owners, tagged. Owners come
-from pytorch/pytorch's CODEOWNERS, plus the most frequent approvers where
-CODEOWNERS covers less than half the area's PRs. Then come the audit items. The
+comments and BC entries, and up to three suggested owners, tagged. Owners are
+the people tied to the most of the area's published PRs, as owner of a PR's
+label in pytorch/pytorch's OWNERSHIP.yaml, as an approver, or as a CODEOWNERS
+owner of its files (`scripts/suggest_owners.py`). Then come the audit items. The
 body's text is in [templates/review-issue.md](templates/review-issue.md).
 
 Write the Workplace and dev-discuss posts from
@@ -366,7 +367,7 @@ an entry a dev changed stays as they wrote it.
 | `scripts/prefetch_commit_data.py` | batched `gh` fetch that fills commitlist.py's cache |
 | `scripts/worksheet_parts.py` | split big worksheets for parallel drafting and merge them back |
 | `scripts/audit_release.py` | public API allowlist and BC-linter audit, naming each PR's author (scratch report) |
-| `scripts/suggest_owners.py` | owner suggestions per area from CODEOWNERS and approvers |
+| `scripts/suggest_owners.py` | owner suggestions per area from label owners, approvers and CODEOWNERS |
 | `scripts/review_issue.py` | review issue body, Areas table refresh, and reminder comment |
 | `scripts/check_notes.py` | reconciliation and publishability checks |
 | `scripts/check_release_branch_coverage.py` | release-branch coverage audit |

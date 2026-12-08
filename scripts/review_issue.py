@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 with contextlib.redirect_stdout(io.StringIO()):
     from merge import parse_result_md  # noqa: E402
-from suggest_owners import load_commitlist, parse_codeowners, suggest  # noqa: E402
+from suggest_owners import label_inputs, load_commitlist, parse_codeowners, suggest  # noqa: E402
 
 REPO = "https://github.com/meta-pytorch/torch-release-notes"
 TEMPLATE = ROOT / ".claude/skills/draft-release-notes/templates/review-issue.md"
@@ -48,11 +48,13 @@ PUBLISHED = {"bc breaking", "deprecation", "new features", "improvements", "bug 
 STATUS = {"todo": "to review", "done": "reviewed"}
 
 
-def areas(version_dir: Path, pytorch_repo: Path) -> list[dict]:
+def areas(version_dir: Path, pytorch_repo: Path, cache: Path | None = None) -> list[dict]:
     """Areas with at least one published entry, with status, counts and owners."""
     rules = parse_codeowners(pytorch_repo / "CODEOWNERS")
     commits = load_commitlist(version_dir / "commitlist.csv")
-    owners = {r["area"]: [o["handle"] for o in r["owners"]] for r in suggest(version_dir, rules, commits, 3)}
+    labels, groups = label_inputs(pytorch_repo, cache, commits)
+    suggestions = suggest(version_dir, rules, commits, 3, labels, groups)
+    owners = {r["area"]: [o["handle"] for o in r["owners"]] for r in suggestions}
     out = []
     for status in ("todo", "done"):
         for path in sorted((version_dir / status).glob("result_*.md")):
@@ -136,6 +138,7 @@ def main() -> int:
     parser.add_argument("--pytorch-repo", required=True, type=Path, help="pytorch/pytorch checkout with CODEOWNERS")
     parser.add_argument("--deadline", default="<deadline>", help='review deadline, e.g. "Friday, December 11"')
     parser.add_argument("--audit-items", type=Path, help="Markdown checklist of audit items for the new issue")
+    parser.add_argument("--cache", type=Path, help="commitlist.py's PR cache with labels (see suggest_owners.py)")
     parser.add_argument("--template", type=Path, default=TEMPLATE)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", type=Path, metavar="LIVE_BODY", help="refresh the Areas section of this issue body")
@@ -143,7 +146,7 @@ def main() -> int:
     args = parser.parse_args()
 
     version_dir = Path(args.version)
-    rows = areas(version_dir, args.pytorch_repo)
+    rows = areas(version_dir, args.pytorch_repo, args.cache)
     if args.update:
         print(updated_body(args.update.read_text(), rows), end="")
     elif args.reminder:
