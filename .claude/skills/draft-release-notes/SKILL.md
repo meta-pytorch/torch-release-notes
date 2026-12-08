@@ -25,8 +25,9 @@ and a regenerable `final.md`.
 2. The owner opens the review issue this skill writes. It lists every area's
    worksheet, tags its suggested owners, and lists the audit items, tagging the
    PR authors who need to act. Every request, question and reminder goes on
-   that issue: the owner never messages anyone individually. Short Workplace
-   and dev-discuss posts point to the issue.
+   that issue: the owner never messages anyone individually. One short
+   announcement, posted everywhere the release notes are announced, points to
+   the issue.
 3. Devs review their area's worksheet in `<version>/todo/`, fix it, resolve every
    `<!-- REVIEW: ... -->` marker, move the file to `<version>/done/`, and open a
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
@@ -294,16 +295,17 @@ label in pytorch/pytorch's OWNERSHIP.yaml, as an approver, or as a CODEOWNERS
 owner of its files (`scripts/suggest_owners.py`). Then come the audit items. The
 body's text is in [templates/review-issue.md](templates/review-issue.md).
 
-Write the Workplace and dev-discuss posts from
+Write the announcement from
 [templates/announcement.md](templates/announcement.md) to
-`$SCRATCH/announcement.md`. They only point to the issue and tag nobody.
+`$SCRATCH/announcement.md`. The same text is used everywhere the release notes
+are announced; it only points to the issue and tags nobody.
 
 ## Phase 9: Hand off
 
 Report to the owner: inputs used, commit count, entries per section, REVIEW
 comments, the audit items, and anything skipped (unrunnable BC examples,
 unmerged cherry-picks, LOW-confidence routing). Show the issue body and the
-posts. Then, each step only with the owner's OK:
+announcement. Then, each step only with the owner's OK:
 
 1. Push `relnotes-<version>` and open a draft PR. Its description lists the
    phases run and the numbers above, and says the content is AI-generated and
@@ -315,7 +317,8 @@ posts. Then, each step only with the owner's OK:
    gh issue create --repo meta-pytorch/torch-release-notes \
        --title "[$VERSION] Release notes review" --body-file "$SCRATCH/review-issue.md"
    ```
-3. The owner posts the announcements, with the issue link filled in.
+3. The owner posts the announcement everywhere the release notes are
+   announced, with the issue link filled in.
 
 ## Refresh (`--refresh`)
 

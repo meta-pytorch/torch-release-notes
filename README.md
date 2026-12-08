@@ -30,8 +30,8 @@ logged in, and Python with `requests` and `marko`.
    review deadline (about a week), then drafts every area's worksheet in
    `X.Y.0/todo/`, adds cherry-picks, runs the public API and BC audits,
    proposes Highlights (`highlights.md`, marked AI-generated), and generates
-   `final.md`. It also writes the review issue's body and short Workplace and
-   dev-discuss posts.
+   `final.md`. It also writes the review issue's body and a short
+   announcement.
 2. Review the draft. Read the BC-breaking, deprecation and new-feature entries
    in `final.md` closely. Fix things in the worksheets, never in `final.md`.
 3. Merge the draft PR, then open the review issue
@@ -41,7 +41,8 @@ logged in, and Python with `requests` and `marko`.
    who needs to act. Owners are the people tied to the most of the area's
    published PRs: as owner of the PR's label in pytorch/pytorch's
    `OWNERSHIP.yaml`, as an approver, or as a CODEOWNERS owner of its files.
-4. Post the announcements. They only point to the issue.
+4. Post the announcement everywhere the release notes are announced. It only
+   points to the issue.
 
 **During the review window**
 5. Area owners fix their worksheet, resolve its `<!-- REVIEW: ... -->`
