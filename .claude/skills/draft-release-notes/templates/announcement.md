@@ -1,38 +1,25 @@
 # Announcement drafts
 
-The release-notes owner posts these; the agent never does. Fill in the
-deadline and replace GitHub handles with Workplace names for Meta employees.
+The release-notes owner posts these after opening the review issue; the agent
+never does. Both only point to the issue, which tags the area owners, so nobody
+needs to be tagged or messaged here.
 
 ## Workplace (PyTorch release group)
 
-**PyTorch <version> release notes: please review your area by <deadline>**
+**PyTorch <version> release notes are ready for review**
 
-The draft release notes for PyTorch <version> are up: <draft PR or repo link>.
-This release, an agent drafted every area's notes from the commit list, so
-nothing needs to be written from scratch. What we need from you is a review:
-you know your area better than the draft does.
+The draft release notes for PyTorch <version> are up. Reviews happen in one
+GitHub issue, which lists every area, tags its suggested owners, and holds all
+questions and follow-ups: <issue link>
 
-1. Find your area in the review guide: <link to REVIEW.md>.
-2. Fix your area's file in `<version>/todo/`, resolve the `<!-- REVIEW -->`
-   comments, move it to `done/`, and open a PR (one approval merges it).
-3. Please look hardest at BC-breaking changes and deprecations.
-
-Areas not reviewed by <deadline> ship as drafted.
-
-<one line per area: area: @owner1 @owner2>
+If you're tagged there, please review your area by <deadline>. Areas not
+reviewed by then ship as drafted.
 
 ## dev-discuss.pytorch.org (Release category)
 
 **[<version>] Draft release notes ready for review**
 
-The draft release notes for PyTorch <version> are in
-https://github.com/meta-pytorch/torch-release-notes/tree/main/<version>
-(review guide: <link to REVIEW.md>). They were drafted by an AI agent from this
-release's commits and are waiting for review by the people who own each area.
-
-If you work on one of the areas below, please review its file and open a PR
-against the repo by <deadline>: fix entries, resolve the `<!-- REVIEW -->`
-comments, and move the file from `todo/` to `done/`. External contributors are
-very welcome; if you can't open a PR, reply here with corrections.
-
-<one line per area: area: GitHub handles>
+The draft release notes for PyTorch <version> are ready for review in
+<issue link>. They were drafted by an AI agent from this release's commits.
+If you work on any area of PyTorch, you're welcome to review it there by
+<deadline>, whether or not you're tagged; the issue explains how.

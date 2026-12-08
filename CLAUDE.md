@@ -13,15 +13,17 @@ This repo tracks release notes worksheets for each PyTorch release.
   miscategorized.md  # PRs that were put in the wrong area
   cherrypicks.md     # log of release-branch commits and where each went
   highlights.md      # Highlights section; merge.py puts it in final.md
-  AUDIT.md           # API allowlist and BC-linter audit (scripts/audit_release.py)
-  REVIEW.md          # review guide and suggested owners per area
-  final.md           # generated; never hand-edit
+  final.md           # generated release body; never hand-edit
 final_template.md    # template for the merged final release notes
 merge.py             # merges worksheets (-d todo -d done) into final.md
-scripts/             # prefetch, split/merge, audit, owner, and check helpers
+scripts/             # prefetch, split/merge, audit, owner, review-issue and check helpers
 ```
 
 `todo/` holds drafted worksheets no owner has reviewed yet; `done/` holds
 owner-reviewed ones. Both are published. Fix content in the worksheets and
 regenerate `final.md` with merge.py.
+
+Each release is reviewed on one GitHub issue in this repo, `[<version>]
+Release notes review`, which tags area owners and the authors of audit items.
+Requests, questions and reminders go there, never in individual messages.
 

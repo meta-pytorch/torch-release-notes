@@ -1,6 +1,6 @@
 ---
 name: draft-release-notes
-description: Produce the complete first draft of the release notes for a PyTorch minor release (X.Y.0) in one run - commit list, every area worksheet drafted, cherry-picks, API and BC audits, suggested owners, a proposed Highlights section, final.md and the announcement text - so devs only have to review and fix it through PRs. Also refreshes a draft after dev PRs and new cherry-picks, and prepares the publish-ready GitHub release body. Use when the release-notes owner says "draft the 2.16 release notes", "/draft-release-notes 2.16.0", "refresh the release notes draft", or "finalize the release notes".
+description: Produce the complete first draft of the release notes for a PyTorch minor release (X.Y.0) in one run - commit list, every area worksheet drafted, cherry-picks, API and BC audits, a proposed Highlights section, final.md, and a review issue that tags each area's suggested owners - so devs only have to review and fix it through PRs, and nobody has to be messaged individually. Also refreshes a draft and its review issue after dev PRs and new cherry-picks, and prepares the publish-ready GitHub release body. Use when the release-notes owner says "draft the 2.16 release notes", "/draft-release-notes 2.16.0", "refresh the release notes draft", or "finalize the release notes".
 ---
 
 # Draft PyTorch Release Notes
@@ -20,16 +20,20 @@ and a regenerable `final.md`.
 
 ## How the process works
 
-1. The release-notes owner runs this skill. It opens one draft PR in this repo
-   with `<version>/` fully drafted.
-2. The owner announces the draft, using the text this skill writes, and tags
-   the suggested owners.
+1. The release-notes owner runs this skill. It drafts `<version>/` in one PR,
+   which the owner reviews and merges.
+2. The owner opens the review issue this skill writes. It lists every area's
+   worksheet, tags its suggested owners, and lists the audit items, tagging the
+   PR authors who need to act. Every request, question and reminder goes on
+   that issue: the owner never messages anyone individually. Short Workplace
+   and dev-discuss posts point to the issue.
 3. Devs review their area's worksheet in `<version>/todo/`, fix it, resolve every
    `<!-- REVIEW: ... -->` marker, move the file to `<version>/done/`, and open a
-   PR. `todo/` means "drafted, not yet reviewed by an owner"; `done/` means
-   "owner reviewed". `final.md` is always generated from both, so the notes are
-   complete even for areas nobody reviews.
-4. The owner runs `--refresh` as PRs land, then `--finalize` before release day.
+   PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
+   owner"; `done/` means "owner reviewed". `final.md` is always generated from
+   both, so the notes are complete even for areas nobody reviews.
+4. The owner runs `--refresh` as PRs land (it also updates the issue's status
+   table), then `--finalize` before release day.
 
 The per-area worksheets are the source of truth. Never hand-edit `final.md`:
 put every fix in a worksheet (or `highlights.md`) and regenerate.
@@ -47,8 +51,14 @@ writes them as `#N`; that is the text pasted into the GitHub release.
   rules), `categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`
   (verification and copy-edit rules). Where this skill differs, this skill wins.
 - Public GitHub writes need the user's explicit OK for that exact action:
-  pushing a branch, opening or editing a PR, commenting. Open PRs as drafts.
-  Never post announcements or message people; write the text for the owner.
+  pushing a branch, opening or editing a PR or issue, commenting. Open PRs as
+  drafts.
+- Nobody is messaged individually, by the owner or by you. Every request,
+  question and reminder goes on the release's review issue, tagging the people
+  concerned: area owners, PR authors, the final reviewer. Write issue bodies,
+  comments and posts for the owner to approve; never post them on your own. In
+  that issue, refer to pytorch PRs as `pytorch/pytorch#N`: a bare `#N` links to
+  this repository.
 - Mark AI-written prose that a human has not reviewed: the PR description says
   the draft is AI-generated, and `highlights.md` starts with the AI-generated
   banner (Phase 6).
@@ -69,6 +79,7 @@ unless something fails.
 | `PREV_TRACKER` | the `[v.X.(Y-1).0] Release Tracker` issue (Phase 1 removes commits it cherry-picked into the previous release) |
 | `TRACKER` | the `[v.X.Y.0] Release Tracker` issue (Phase 4) |
 | `PYTORCH` | a pytorch/pytorch checkout (ask if none is obvious) |
+| `DEADLINE` | the review deadline for area owners (ask; leave about a week before the tracker's "external-facing content finalized" date) |
 
 ```bash
 # Fetch only these refs: --tags also pulls pytorch's moving ciflow/* and
@@ -143,7 +154,9 @@ subagent), about 8 at a time, each with this brief:
 >   to another area to `<version>/.routing/<your id>.md` as
 >   `- <entry text> ([#N](https://github.com/pytorch/pytorch/pull/N)) (target: <area>, section: <section>, reason: <label or evidence>)`.
 > - Leave the file where it is (`todo/` or `.parts/`).
-> - Drop PRs reverted and not relanded before the branch cut, and their reverts.
+> - Keep PRs reverted before the branch cut, and revert commits, under
+>   `### not user facing` with a short note (for example "reverted by #N
+>   before the cut"), so the Phase 5 coverage check accounts for every commit.
 > - When an entry groups several PRs, list all of them, most representative
 >   first (the published notes keep at most the first three, and only for
 >   bc breaking, deprecation and new features).
@@ -186,18 +199,38 @@ and test changes go under "not user facing" in the log only. Commit.
 
 ## Phase 5: Audits
 
+The runbook's public API and BC audits. Their reports go to a scratch
+directory outside the repo; nothing from this phase is committed except
+worksheet changes.
+
 ```bash
+SCRATCH=$(mktemp -d)
 python3 scripts/audit_release.py "$VERSION" --pytorch-repo "$PYTORCH" \
-    --base "$BASE" --release "origin/release/X.Y" -o "$VERSION/AUDIT.md"
-python3 scripts/check_release_branch_coverage.py "$VERSION" --pytorch-repo "$PYTORCH" >> "$VERSION/AUDIT.md"
+    --base "$BASE" --release "origin/release/X.Y" -o "$SCRATCH/audit.md"
+python3 scripts/check_release_branch_coverage.py "$VERSION" --pytorch-repo "$PYTORCH" > "$SCRATCH/coverage.txt"
 ```
 
-Read `AUDIT.md`. For each BC-linter suppression flagged as missing from
-`bc breaking`, read the PR diff and either write the BC entry in its worksheet
-(with a REVIEW marker) or add a line under the table saying why it is not
-BC-breaking. For each allowlist addition, say in one line whether it looks
-legitimate; the owner chases authors. Fix any coverage gap the coverage script
-reports. Commit.
+Resolve in the worksheets everything you can:
+- A PR with a BC-linter suppression or a BC-breaking label that isn't in a
+  `bc breaking` section: read its diff, then write the BC entry (with a REVIEW
+  comment if unsure), or confirm it isn't BC-breaking (private API, reverted,
+  opt-in, no behavior change).
+- Coverage gaps: every effective commit on the release branch must appear in a
+  worksheet, under `### not user facing` if nowhere else. Re-run the coverage
+  script until it exits 0.
+
+Anything that needs a person to change pytorch/pytorch or to confirm a fact
+becomes an audit item for the review issue. Write each as one checklist line
+in `$SCRATCH/audit-items.md` that tags the PR's author (the audit report names
+them) and says exactly what is needed:
+
+```markdown
+- [ ] @author: pytorch/pytorch#N adds `torch.foo` to `test/allowlist_for_publicAPI.json`, but `torch.foo` isn't documented. Please document it, with a cherry-pick to release/X.Y, or explain here why it's exempt.
+```
+
+Typical items: a new public API that is undocumented or allowlisted, an
+allowlist entry that may no longer be needed, and a BC break you can't describe
+with confidence. Commit the worksheet changes.
 
 ## Phase 6: Highlights proposal
 
@@ -245,35 +278,43 @@ other entries, so reviewers can check it.
    first in each worksheet entry.
 4. Commit: `[X.Y] Generate final.md for review`.
 
-## Phase 8: Review guide and announcement
+## Phase 8: Review issue and announcement
+
+Write the review issue's body outside the repo:
 
 ```bash
-python3 scripts/suggest_owners.py "$VERSION" --pytorch-repo "$PYTORCH" > /tmp/owners.md
+python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
+    --deadline "$DEADLINE" --audit-items "$SCRATCH/audit-items.md" > "$SCRATCH/review-issue.md"
 ```
 
-Write `<version>/REVIEW.md` from [templates/REVIEW.md](templates/REVIEW.md):
-the reviewer instructions, the owner table (append each area's count of
-REVIEW markers and BC entries), the deadline the owner gave you, and the open
-items from `AUDIT.md`.
+It lists every area with published entries: its worksheet, status, REVIEW
+comments and BC entries, and up to three suggested owners, tagged. Owners come
+from pytorch/pytorch's CODEOWNERS, plus the most frequent approvers where
+CODEOWNERS covers less than half the area's PRs. Then come the audit items. The
+body's text is in [templates/review-issue.md](templates/review-issue.md).
 
 Write the Workplace and dev-discuss posts from
-[templates/announcement.md](templates/announcement.md) to a file outside the
-repo and show them to the owner. Owners in the table are GitHub handles; the
-owner maps Meta employees to Workplace names.
-
-Commit.
+[templates/announcement.md](templates/announcement.md) to
+`$SCRATCH/announcement.md`. They only point to the issue and tag nobody.
 
 ## Phase 9: Hand off
 
-Report to the owner:
-- inputs used, commit count, PRs per section, REVIEW marker count
-- `AUDIT.md` findings that need a human
-- anything skipped (unrunnable BC examples, unmerged cherry-picks, LOW-confidence routing)
-- the announcement drafts
+Report to the owner: inputs used, commit count, entries per section, REVIEW
+comments, the audit items, and anything skipped (unrunnable BC examples,
+unmerged cherry-picks, LOW-confidence routing). Show the issue body and the
+posts. Then, each step only with the owner's OK:
 
-Then ask before pushing `relnotes-<version>` and opening the draft PR. The PR
-description lists the phases run, the numbers above, and says the content is
-AI-generated and awaiting owner review.
+1. Push `relnotes-<version>` and open a draft PR. Its description lists the
+   phases run and the numbers above, and says the content is AI-generated and
+   awaiting review. The owner reviews and merges it; the issue links to
+   worksheets on `main`, so it comes first.
+2. Open the issue with every @-mention already in the body. Anyone added later
+   is tagged in a comment.
+   ```bash
+   gh issue create --repo meta-pytorch/torch-release-notes \
+       --title "[$VERSION] Release notes review" --body-file "$SCRATCH/review-issue.md"
+   ```
+3. The owner posts the announcements, with the issue link filled in.
 
 ## Refresh (`--refresh`)
 
@@ -282,19 +323,41 @@ an entry a dev changed stays as they wrote it.
 
 1. `git pull`; re-run Phase 4 for cherry-picks not yet in `cherrypicks.md`.
 2. Re-run Phase 3 for anything devs added to `miscategorized.md`.
-3. Re-run Phase 5, then Phase 7 steps 2-3, and update the status column in `REVIEW.md`.
-4. Report what changed and which areas are still in `todo/`.
+3. Re-run Phase 5. A new audit item goes on the issue as a comment that tags
+   the PR's author. Then re-run Phase 7 steps 2-3.
+4. Update the issue's Areas table, keeping the rest of the body (checked audit
+   items, edits) as it is:
+   ```bash
+   N=$(gh issue list --repo meta-pytorch/torch-release-notes --state all \
+       --search "[$VERSION] Release notes review in:title" --json number -q '.[0].number')
+   gh issue view "$N" --repo meta-pytorch/torch-release-notes --json body -q .body > "$SCRATCH/live.md"
+   python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
+       --update "$SCRATCH/live.md" > "$SCRATCH/review-issue.md"
+   gh issue edit "$N" --repo meta-pytorch/torch-release-notes --body-file "$SCRATCH/review-issue.md"
+   ```
+   In the last days before the deadline, also write a comment that tags the
+   owners of areas still in `todo/`
+   (`review_issue.py ... --reminder --deadline "$DEADLINE"`) for
+   `gh issue comment "$N" --body-file ...`.
+5. Report what changed and which areas are still in `todo/`. Ask before each
+   GitHub write.
 
 ## Finalize (`--finalize`)
 
 1. Refresh first.
-2. Confirm `highlights.md` no longer carries the AI-generated banner (the owner
+2. The final review of Highlights, BC-breaking changes, deprecations and new
+   features (the runbook's release-manager review) is requested in an issue
+   comment that tags the reviewer. If that hasn't happened, write the comment
+   for the owner.
+3. Confirm `highlights.md` no longer carries the AI-generated banner (the owner
    replaced or approved it); if it does, stop and ask.
-3. Generate the release body with short links and check it:
+4. Generate the release body with short links and check it:
    `python merge.py -d "$VERSION/todo" -d "$VERSION/done" -o "$VERSION/final.md" --short-links`
-   then `python3 scripts/check_notes.py "$VERSION"`.
-4. Tell the owner to paste `final.md` into a draft GitHub release, check the
-   rendering, and publish it at the button-press meeting.
+   then `python3 scripts/check_notes.py "$VERSION" --final`, which also fails
+   while any REVIEW comment remains.
+5. Tell the owner to paste `final.md` into a draft GitHub release, check the
+   rendering, publish it at the button-press meeting, and close the review
+   issue.
 
 ## Key files
 
@@ -302,8 +365,9 @@ an entry a dev changed stays as they wrote it.
 |---|---|
 | `scripts/prefetch_commit_data.py` | batched `gh` fetch that fills commitlist.py's cache |
 | `scripts/worksheet_parts.py` | split big worksheets for parallel drafting and merge them back |
-| `scripts/audit_release.py` | allowlist and BC-linter audit -> `AUDIT.md` |
-| `scripts/suggest_owners.py` | CODEOWNERS-based owner suggestions per area |
+| `scripts/audit_release.py` | public API allowlist and BC-linter audit, naming each PR's author (scratch report) |
+| `scripts/suggest_owners.py` | owner suggestions per area from CODEOWNERS and approvers |
+| `scripts/review_issue.py` | review issue body, Areas table refresh, and reminder comment |
 | `scripts/check_notes.py` | reconciliation and publishability checks |
 | `scripts/check_release_branch_coverage.py` | release-branch coverage audit |
 | `merge.py` | worksheets (+ `highlights.md`) -> `final.md` |

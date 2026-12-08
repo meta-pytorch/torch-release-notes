@@ -6,7 +6,9 @@ mapped to the files it changed (from the version's commitlist.csv), each file
 is matched against CODEOWNERS with GitHub's last-match-wins rule, and the
 handles that own the most PRs in the area are suggested. Where CODEOWNERS
 covers less than half of an area's PRs, the people who approved the most of
-them are added.
+them lead the list, followed by the top CODEOWNERS handle. Each area gets at
+most --top owners (default 3), ranked by PR count, ties broken by handle, so
+the output is the same on every run.
 
 Usage:
     python3 scripts/suggest_owners.py 2.16.0 --pytorch-repo ../pytorch
@@ -98,6 +100,10 @@ def worksheet_prs(path: Path) -> list[str]:
     return list(dict.fromkeys(prs))
 
 
+def ranked(counts: Counter) -> list[tuple[str, int]]:
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+
+
 def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top: int) -> list[dict]:
     results = []
     worksheets = sorted(version_dir.glob("todo/result_*.md")) + sorted(version_dir.glob("done/result_*.md"))
@@ -122,12 +128,15 @@ def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top:
                 a for a in (row.get(f"accepter_{i}") for i in (1, 2, 3)) if a and a not in BOT_HANDLES and a != "None"
             )
         # CODEOWNERS leaves many paths unowned (for example most of
-        # torch/_dynamo), so when it covers under half the area's PRs, add the
-        # people who approved the most of them.
-        ranked = [(h, n, "CODEOWNERS") for h, n in owned.most_common(top)]
-        if covered * 2 < len(prs) or not ranked:
-            extra = [(h, n, "approver") for h, n in approvers.most_common(top + 2) if h not in owned]
-            ranked += extra[: max(2, top - len(ranked))]
+        # torch/_dynamo), so when it covers under half the area's PRs, the
+        # people who approved the most of them lead, followed by the top owner.
+        owners = [(h, n, "CODEOWNERS") for h, n in ranked(owned)]
+        if covered * 2 < len(prs) or not owners:
+            lead = owners[:1]
+            appr = [(h, n, "approver") for h, n in ranked(approvers) if all(h != o[0] for o in lead)]
+            picked = (appr[: top - len(lead)] + lead + owners[1:])[:top]
+        else:
+            picked = owners[:top]
         results.append(
             {
                 "area": area,
@@ -135,7 +144,7 @@ def suggest(version_dir: Path, rules: list[Rule], commits: dict[str, dict], top:
                 "worksheet": str(ws.relative_to(version_dir.parent)),
                 "prs": len(prs),
                 "prs_with_codeowners": covered,
-                "owners": [{"handle": h, "prs": n, "source": src} for h, n, src in ranked],
+                "owners": [{"handle": h, "prs": n, "source": src} for h, n, src in picked],
             }
         )
     return results
