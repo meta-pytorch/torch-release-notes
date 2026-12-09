@@ -39,8 +39,8 @@ logged in, and Python with `requests` and `marko`.
 2. Review the draft. Read the BC-breaking, deprecation and new-feature entries
    in `final.md` closely. Fix things in the worksheets, never in `final.md`.
 3. Merge the draft PR, then open the review issue
-   (`[X.Y.0] Release notes review`) with the `gh issue create` command the
-   skill gives you. The issue links each area's worksheet, tags up to three
+   (`[X.Y.0] Release notes review`, labeled `release-notes-review`) with the
+   `gh issue create` command the skill gives you. The issue links each area's worksheet, tags up to three
    suggested owners per area, and lists audit items, each tagging the PR author
    who needs to act. Owners are the people tied to the most of the area's
    published PRs: as owner of the PR's label in pytorch/pytorch's
