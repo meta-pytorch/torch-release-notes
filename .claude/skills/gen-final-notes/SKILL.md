@@ -56,6 +56,7 @@ After this step, do not run `merge.py` again.
 5. **Worksheet preamble filtered out:** the `## 1.`, `## 2.`, `## 3.` instruction headings from each worksheet must NOT appear — `parse_result_md` skips level-2 headings matching `^\d+\.`.
 6. **PR links capped:** `bc breaking`, `deprecation` and `new features` entries keep at most their first three PR links, and other entries have none (`MAX_PR_LINKS` and `cap_pr_links` in merge.py). GitHub renders only the first 500 PR references in a release as links.
 7. **No Documentation section:** `docs` entries, like `not user facing` ones, stay in the worksheets for reviewers but are not published. merge.py emits no `# Documentation` heading and no TOC link for it.
+8. **Within GitHub's limits:** merge.py exits with an error, after writing `final.md`, when the published body would exceed 125,000 characters or 500 PR references, and lists the largest areas. Shorten those areas' entries in the worksheets and regenerate.
 
 If any is missing, put the fix in `merge.py` so it's reproducible, then re-run Step 1. These enhancements may be carried as uncommitted changes from a prior release, so verify `merge.py` isn't in a pre-enhancement state (`git status merge.py`) and commit it once confirmed.
 

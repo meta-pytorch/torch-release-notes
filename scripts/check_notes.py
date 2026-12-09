@@ -37,7 +37,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 with contextlib.redirect_stdout(io.StringIO()):
-    from merge import cap_pr_links, MAX_PR_LINKS, parse_result_md, publish_text  # noqa: E402
+    from merge import (  # noqa: E402
+        cap_pr_links, count_refs, GITHUB_LINKED_REFS, GITHUB_RELEASE_LIMIT, lines_outside_fences, MAX_PR_LINKS,
+        parse_result_md, publish_text,
+    )
 
 CATEGORY_HEADINGS = {
     "Backwards Incompatible Changes": "bc breaking",
@@ -55,21 +58,7 @@ NOT_PUBLISHED = {"docs", "not user facing"}
 PR = re.compile(r"#(\d+)")
 REVIEW_NOTE = re.compile(r"<!-- REVIEW:(?:(?!-->).)*-->", re.S)
 REVIEW = re.compile(r"[ \t]*<!-- REVIEW:.*?-->\n?", re.S)
-AUTOLINK_REF = re.compile(r"(?<![\w/&])#\d+\b")
-INLINE_CODE = re.compile(r"`[^`]*`")
-GITHUB_RELEASE_LIMIT = 125_000
-GITHUB_LINKED_REFS = 500
 EXPECTED_H1 = 10
-
-
-def lines_outside_fences(text: str):
-    in_fence = False
-    for n, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            continue
-        if not in_fence:
-            yield n, line
 
 
 def main() -> int:
@@ -137,7 +126,7 @@ def main() -> int:
     reviews = REVIEW.findall(final)
     published = publish_text(final)
     size = len(published)
-    refs = sum(len(AUTOLINK_REF.findall(INLINE_CODE.sub("", line))) for _, line in lines_outside_fences(published))
+    refs = count_refs(published)
     print(f"published entries: {sum(final_entries.values())}; PRs in published worksheet entries: {len(all_prs)}; "
           f"PRs linked in the notes: {len(final_prs)}; #N references: {refs} (limit {GITHUB_LINKED_REFS}); "
           f"publish size: {size:,} characters (without {len(reviews)} REVIEW comments)")
