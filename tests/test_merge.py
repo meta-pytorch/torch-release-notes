@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 with contextlib.redirect_stdout(io.StringIO()):
-    from merge import cap_pr_links, publish_text, write_output
+    from merge import area_sizes, cap_pr_links, count_refs, publish_limit_errors, publish_text, write_output
 
 
 def link(n):
@@ -57,6 +57,26 @@ class PublishTextTest(unittest.TestCase):
     def test_a_note_never_swallows_the_text_after_it(self):
         text = "- A <!-- REVIEW: x --> kept\n- B\n  <!-- REVIEW: y -->\n- C\n"
         self.assertEqual(publish_text(text), "- A kept\n- B\n- C\n")
+
+
+class PublishLimitsTest(unittest.TestCase):
+    def test_under_the_limits(self):
+        self.assertEqual(publish_limit_errors("- Fix a crash (#1)\n"), [])
+
+    def test_over_the_character_limit(self):
+        [error] = publish_limit_errors("x" * 125_001)
+        self.assertIn("1 over GitHub's 125,000-character limit", error)
+
+    def test_over_the_reference_limit(self):
+        [error] = publish_limit_errors("".join(f"- Fix (#{n})\n" for n in range(501)))
+        self.assertIn("501 PR references", error)
+
+    def test_references_in_code_dont_count(self):
+        self.assertEqual(count_refs("- Fix `#1` (#2)\n```\n#3\n```\n"), 1)
+
+    def test_area_sizes(self):
+        text = "# Bug Fixes\n\n## Dynamo\n\n- a\n\n## Inductor\n\n- bb\n\n# Performance\n\n## Dynamo\n\n- c\n"
+        self.assertEqual(area_sizes(text), {"Dynamo": 16 + 15, "Inductor": 19})
 
 
 class WriteOutputTest(unittest.TestCase):

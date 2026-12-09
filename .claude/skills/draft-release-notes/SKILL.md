@@ -70,6 +70,10 @@ Highlights banner; that is the text pasted into the GitHub release.
   comments and posts for the owner to approve; never post them on your own. In
   that issue, refer to pytorch PRs as `pytorch/pytorch#N`: a bare `#N` links to
   this repository.
+- Keeping the notes within GitHub's limits is the release-notes owner's job,
+  done with you, never a reviewer's: nothing blocks an owner's PR for size.
+  When `merge.py` reports that the release body is over a limit, tighten and
+  group entries in the worksheets, largest areas first, and regenerate.
 - Never make the notes depend on a reviewer. Write each entry so it can be
   published as drafted, mark what you could not verify with a REVIEW comment
   instead of leaving the entry unfinished, and never make a step wait for a
@@ -284,6 +288,14 @@ other entries, so reviewers can check it.
    ```
    If it fails with `no nice name for <area>`, add the area to
    `module_name_mapping` in `merge.py`.
+
+   It also fails, after writing `final.md`, when the release body as
+   `--publish` writes it would exceed GitHub's limits: 125,000 characters, or
+   500 PR references (only that many become links). The error lists the
+   largest areas. Reduce the size with the owner: tighten and group entries in
+   those worksheets (owner-reviewed ones in `done/` included, keeping their
+   substance), never in `final.md`, and regenerate until it passes. The first
+   draft's polish pass does this with per-area budgets.
 3. Check, and fix the worksheets until all pass:
    ```bash
    python3 scripts/check_notes.py "$VERSION"
@@ -382,8 +394,8 @@ dropped, and an unreplaced Highlights proposal ships without its banner.
 3. Generate the release body and check it:
    `python merge.py -d "$VERSION/todo" -d "$VERSION/done" -o "$VERSION/final.md" --publish`
    then `python3 scripts/check_notes.py "$VERSION" --final`. A failure here is
-   mechanical (size, references, a malformed worksheet), never a missing
-   review; fix it in the worksheets.
+   mechanical (over GitHub's limits, a malformed worksheet), never a missing
+   review. Fix it in the worksheets with the owner, as in Phase 7.
 4. Report what was published without a review: the areas still in `todo/`,
    the REVIEW comments dropped, and whether Highlights are the AI proposal.
 5. Tell the owner to paste `final.md` into a draft GitHub release, check the

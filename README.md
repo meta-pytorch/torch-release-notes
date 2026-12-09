@@ -60,7 +60,10 @@ logged in, and Python with `requests` and `marko`.
    cherry-picks, moves PRs listed in `miscategorized.md`, reruns the audits and
    checks, regenerates `final.md`, and updates the issue's status table. Near
    the deadline it also writes a reminder comment that tags the owners of
-   areas still in `todo/`.
+   areas still in `todo/`. If generating `final.md` fails because the notes
+   are over GitHub's size limit, work with your agent to shorten the
+   worksheets of the largest areas it lists; that's your job, not the
+   reviewers'.
 
 **Before release day**
 
@@ -88,7 +91,10 @@ GitHub renders only the first 500 PR references in a release as links. The
 `docs` and `not user facing` sections stay in the worksheets for reviewers but
 aren't published. `final.md` is regenerated with
 `python merge.py -d X.Y.0/todo -d X.Y.0/done -o X.Y.0/final.md` and checked
-with `python3 scripts/check_notes.py X.Y.0`. For publishing, `--publish` writes
+with `python3 scripts/check_notes.py X.Y.0`. `merge.py` fails, after writing
+`final.md`, when the published body would go over GitHub's limits (125,000
+characters, or 500 PR references) and lists the largest areas to shorten.
+For publishing, `--publish` writes
 the PR links as `#N` and drops REVIEW comments and the AI-generated Highlights
 banner.
 

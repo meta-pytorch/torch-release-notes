@@ -3,6 +3,7 @@ import glob
 import marko
 import os
 import re
+import sys
 
 from marko.md_renderer import MarkdownRenderer
 
@@ -38,6 +39,59 @@ def publish_text(text):
     text = REVIEW_LINE.sub('', text)
     text = REVIEW_INLINE.sub('', text)
     return AI_BANNER.sub('', text)
+
+
+# GitHub's limits for a release body: 125,000 characters, and only the first
+# 500 issue and PR references become links. Generating final.md fails when the
+# published body would exceed either, so keeping the notes publishable is the
+# release-notes owner's job rather than a check that blocks whichever reviewer
+# happens to cross the line.
+GITHUB_RELEASE_LIMIT = 125_000
+GITHUB_LINKED_REFS = 500
+AUTOLINK_REF = re.compile(r'(?<![\w/&])#\d+\b')
+INLINE_CODE = re.compile(r'`[^`]*`')
+
+
+def lines_outside_fences(text):
+    in_fence = False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith('```'):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            yield n, line
+
+
+def count_refs(text):
+    """#N references GitHub would turn into links: none in code."""
+    return sum(len(AUTOLINK_REF.findall(INLINE_CODE.sub('', line))) for _, line in lines_outside_fences(text))
+
+
+def area_sizes(text):
+    """Characters of the release body under each area heading, summed over every section."""
+    sizes, area, in_fence = {}, None, False
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith('```'):
+            in_fence = not in_fence
+        elif not in_fence and line.startswith('# '):
+            area = None
+        elif not in_fence and line.startswith('## '):
+            area = line[3:].strip()
+        if area:
+            sizes[area] = sizes.get(area, 0) + len(line)
+    return sizes
+
+
+def publish_limit_errors(published):
+    errors = []
+    size, refs = len(published), count_refs(published)
+    if size > GITHUB_RELEASE_LIMIT:
+        errors.append(f"the release body is {size:,} characters, {size - GITHUB_RELEASE_LIMIT:,} over "
+                      f"GitHub's {GITHUB_RELEASE_LIMIT:,}-character limit")
+    if refs > GITHUB_LINKED_REFS:
+        errors.append(f"the release body has {refs} PR references, and GitHub links only the first "
+                      f"{GITHUB_LINKED_REFS}")
+    return errors
 
 
 # returns a tuple of (module name, dict of category name -> [list of commits])
@@ -357,11 +411,20 @@ def main(args):
         with open(highlights_path, 'r') as f:
             highlights = f.read().strip()
     write_output(per_category_commits, args.output, version, highlights)
+    with open(args.output) as f:
+        published = publish_text(f.read())
     if args.publish:
-        with open(args.output) as f:
-            text = f.read()
         with open(args.output, 'w') as f:
-            f.write(publish_text(text))
+            f.write(published)
+    errors = publish_limit_errors(published)
+    if errors:
+        print(f"error: {'; '.join(errors)}.", file=sys.stderr)
+        print(f"{args.output} was written but can't be published. Work with your agent to reduce the size: "
+              "tighten and group entries in the worksheets (never in final.md), starting with the largest areas, "
+              "then regenerate. Largest areas in the release body:", file=sys.stderr)
+        for area, n in sorted(area_sizes(published).items(), key=lambda kv: -kv[1])[:8]:
+            print(f"  {area}: {n:,} characters", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
