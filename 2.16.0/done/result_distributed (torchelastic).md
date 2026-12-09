@@ -30,8 +30,7 @@ for that change instead.
 ### new features
 ### improvements
 - Make the elastic agent's exit-barrier timeout configurable (`--exit-barrier-timeout`) ([#195543](https://github.com/pytorch/pytorch/pull/195543))
-- Assign rendezvous ranks in natural host order (`node2` before `node10`) ([#194186](https://github.com/pytorch/pytorch/pull/194186))
-  <!-- REVIEW: changes rank assignment; consider bc breaking. -->
+- Assign rendezvous ranks in natural host order (`node2` before `node10`; zero-padded hostnames keep the same order) ([#194186](https://github.com/pytorch/pytorch/pull/194186))
 ### bug fixes
 - Fix the elastic agent ignoring `shutdown_timeout` when stopping workers ([#192815](https://github.com/pytorch/pytorch/pull/192815))
 ### performance

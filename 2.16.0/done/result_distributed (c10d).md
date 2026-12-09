@@ -39,7 +39,6 @@ for that change instead.
   ```python
   dist.init_process_group("nccl", device_id=torch.device("cuda", local_rank))
   ```
-  <!-- REVIEW: not run on CUDA; the error text is from the 2.16 RC CPU build -->
 - Remove the legacy `TCPStore` backend; `use_libuv=False` is ignored and deprecated ([#204261](https://github.com/pytorch/pytorch/pull/204261))
 
   libuv, the default since 2.4, is the only backend. `use_libuv=False`, `?use_libuv=0` and `USE_LIBUV=0` emit a `FutureWarning`, and `libuvBackend` is always `True`. Code that forced the legacy backend now hits libuv's limits (8 KiB keys, 8 MiB values): an oversized `set` can appear to succeed, then the next read raises `DistNetworkError`. Remove the option and keep large payloads out of the store.
@@ -88,7 +87,6 @@ for that change instead.
   >>> dist.group.WORLD.supports_completion_hooks
   AttributeError: 'torch._C._distributed_c10d.ProcessGroup' object has no attribute 'supports_completion_hooks'
   ```
-  <!-- REVIEW: the nccl shutdown/reconfigure change was not run (needs GPUs) -->
 - Replace `new_transport_rank` in the experimental `torch.distributed._transport` API with `Transport.connect_rank` ([#202670](https://github.com/pytorch/pytorch/pull/202670))
 
   `connect_rank` connects one transport to many peers through a Store. Importing the old function raises `ImportError: cannot import name 'new_transport_rank'`. A failed `connect_rank` no longer closes the transport.
@@ -120,16 +118,16 @@ for that change instead.
   >>> torch.distributed.functional_collectives.all_reduce(t, "sum", group)
   ```
 ### new features
-- Add per-collective NCCL configuration: `nccl` and `nccl-lazy` collectives take a `config` argument (NCCL 2.31+ with nccl4py 0.5.0+, or RCCL 2.31+ on ROCm), also under functional collectives and `torch.compile` ([#194826](https://github.com/pytorch/pytorch/pull/194826), [#199224](https://github.com/pytorch/pytorch/pull/199224), [#202250](https://github.com/pytorch/pytorch/pull/202250))
+- Add per-collective NCCL configuration: `nccl` and `nccl-lazy` collectives take a `config` argument (NCCL 2.31+, e.g. with nccl4py 0.5.0+, or RCCL 2.31+ on ROCm), also under functional collectives and `torch.compile` ([#194826](https://github.com/pytorch/pytorch/pull/194826), [#199224](https://github.com/pytorch/pytorch/pull/199224), [#202250](https://github.com/pytorch/pytorch/pull/202250))
 - Add the public `torch.distributed.functional_collectives` module ([#200479](https://github.com/pytorch/pytorch/pull/200479))
-- Add opt-in TLS to `TCPStore`, with certificates or TLS 1.3 pre-shared keys, and NCCL socket encryption via `ProcessGroupNCCL.Options.encryption_psk` ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
+- Add opt-in TLS to `TCPStore`, with certificates or TLS 1.3 pre-shared keys, and NCCL TCP socket encryption (NCCL 2.32.3+) via `ProcessGroupNCCL.Options.encryption_psk` ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
 - Add a Mooncake backend, peer notifications, buffer slicing and multi-peer endpoints to the experimental `torch.distributed._transport` API ([#202780](https://github.com/pytorch/pytorch/pull/202780), [#202536](https://github.com/pytorch/pytorch/pull/202536), [#204136](https://github.com/pytorch/pytorch/pull/204136), [#204249](https://github.com/pytorch/pytorch/pull/204249), [#202535](https://github.com/pytorch/pytorch/pull/202535), [#203461](https://github.com/pytorch/pytorch/pull/203461))
 - Support `NCCLSymmetricMemory` on ROCm (RCCL 2.30.4+) ([#192524](https://github.com/pytorch/pytorch/pull/192524))
 ### improvements
-- Add autograd to functional `broadcast`, `reduce`, `gather` and `scatter`, and backward for `avg` and `product` reductions ([#200881](https://github.com/pytorch/pytorch/pull/200881), [#200882](https://github.com/pytorch/pytorch/pull/200882), [#200880](https://github.com/pytorch/pytorch/pull/200880))
+- Add functional `reduce`, `gather`, and `scatter` (with autograd) in `torch.distributed._functional_collectives`, autograd for functional `broadcast`, and backward for `avg` `reduce_scatter` and `product` `all_reduce` ([#200881](https://github.com/pytorch/pytorch/pull/200881), [#200882](https://github.com/pytorch/pytorch/pull/200882), [#200880](https://github.com/pytorch/pytorch/pull/200880))
 - Reuse NVSHMEM teams, take `group_name` in NCCL symmetric memory ops, and add Triton `reduce` on ROCm ([#196349](https://github.com/pytorch/pytorch/pull/196349), [#199972](https://github.com/pytorch/pytorch/pull/199972), [#200202](https://github.com/pytorch/pytorch/pull/200202))
 - Enable async tensor parallelism and UALink fabric-handle IPC on ROCm ([#177961](https://github.com/pytorch/pytorch/pull/177961), [#204073](https://github.com/pytorch/pytorch/pull/204073), [#202830](https://github.com/pytorch/pytorch/pull/202830))
-- Add `NCCLConfig.nvls_host_mode`, `register_mem_pool` on `nccl-lazy`, and NCCL kernel metadata in CUDA graph traces ([#200335](https://github.com/pytorch/pytorch/pull/200335), [#201432](https://github.com/pytorch/pytorch/pull/201432), [#199221](https://github.com/pytorch/pytorch/pull/199221))
+- Add `ProcessGroupNCCL.NCCLConfig.nvls_host_mode`, `register_mem_pool` on `nccl-lazy`, and NCCL kernel metadata in CUDA graph traces ([#200335](https://github.com/pytorch/pytorch/pull/200335), [#201432](https://github.com/pytorch/pytorch/pull/201432), [#199221](https://github.com/pytorch/pytorch/pull/199221))
 - Let Python `Work` subclasses override more methods and implement `get_future_result()` for Gloo and `fake`, and keep `Backend.Options` subclasses across `split_group` ([#200849](https://github.com/pytorch/pytorch/pull/200849), [#203541](https://github.com/pytorch/pytorch/pull/203541), [#203542](https://github.com/pytorch/pytorch/pull/203542), [#203540](https://github.com/pytorch/pytorch/pull/203540), [#202176](https://github.com/pytorch/pytorch/pull/202176))
 - Fire process group hooks for `split_group`, `new_window` and `reconfigure`, and record Gloo in Flight Recorder ([#203543](https://github.com/pytorch/pytorch/pull/203543), [#203544](https://github.com/pytorch/pytorch/pull/203544), [#194421](https://github.com/pytorch/pytorch/pull/194421))
 - Build the libuv `TCPStore` backend on Windows, where it is now the default ([#204260](https://github.com/pytorch/pytorch/pull/204260))
@@ -143,8 +141,8 @@ for that change instead.
 - Fix `gather_single`, FP8 `broadcast` and `comm_name` in the `nccl` backend ([#205316](https://github.com/pytorch/pytorch/pull/205316), [#189348](https://github.com/pytorch/pytorch/pull/189348), [#199590](https://github.com/pytorch/pytorch/pull/199590))
 - Fix a Gloo deadlock under `torch.compile` ([#206050](https://github.com/pytorch/pytorch/pull/206050))
 - Fix `FakeProcessGroup` collectives breaking backward ([#201606](https://github.com/pytorch/pytorch/pull/201606))
-- Fix NIXL transport hangs; remove the `enable_prog_thread` argument ([#202387](https://github.com/pytorch/pytorch/pull/202387), [#205197](https://github.com/pytorch/pytorch/pull/205197))
-  <!-- REVIEW: owner may want #205197 under bc breaking -->
+- Fix NIXL transport hangs; always enable the progress thread and remove the broken `enable_prog_thread` argument ([#202387](https://github.com/pytorch/pytorch/pull/202387), [#205197](https://github.com/pytorch/pytorch/pull/205197))
+- Fix Mooncake transfers in `torch.distributed._transport` sometimes never completing ([#203623](https://github.com/pytorch/pytorch/pull/203623))
 - Retire Flight Recorder entries for coalesced P2P ops at batch completion ([#203539](https://github.com/pytorch/pytorch/pull/203539))
 - Fix token-switch MoE dispatch crashes and offsets, and the `nccl4py` entry point ([#197194](https://github.com/pytorch/pytorch/pull/197194), [#200863](https://github.com/pytorch/pytorch/pull/200863))
 - Fix the `nccl` backend registering every new CUDA caching-allocator segment with each NCCL communicator on its device, which slowed allocation. As with the previous `nccl` implementation, default-pool segments are registered only with `TORCH_NCCL_USE_TENSOR_REGISTER_ALLOCATOR_HOOK=1`, and an invalid value now warns instead of terminating the process ([#208215](https://github.com/pytorch/pytorch/pull/208215))
@@ -156,8 +154,7 @@ for that change instead.
 - Add examples to the `reduce_scatter` docstring and fix misleading comments in distributed docstring examples ([#190935](https://github.com/pytorch/pytorch/pull/190935))
 ### devs
 - Build NCCL EP for token-switch dispatch from `nccl-extensions` instead of nccl4py ([#199948](https://github.com/pytorch/pytorch/pull/199948), [#202459](https://github.com/pytorch/pytorch/pull/202459))
-- Reimplement the `fake` backend in Python; collectives return `Work`, not `FakeWork` ([#202141](https://github.com/pytorch/pytorch/pull/202141))
-  <!-- REVIEW: moved from bc breaking; test-only backend -->
+- Reimplement the `fake` backend in Python (removing C++ `c10d::FakeProcessGroup`); `init_process_group("fake")` works without importing the testing module, and collectives return `Work` instead of `FakeWork` ([#202141](https://github.com/pytorch/pytorch/pull/202141))
 ### not user facing
 - Fix duplicate test class collection in distributed tests and shorten an RPC CUDA test delay ([#199865](https://github.com/pytorch/pytorch/pull/199865))
 - Use `dist.get_backend_impl` to abort process groups in shrink tests ([#200372](https://github.com/pytorch/pytorch/pull/200372))
