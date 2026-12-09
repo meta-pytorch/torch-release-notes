@@ -26,9 +26,32 @@ for that change instead.
 
 ## autograd_frontend
 ### bc breaking
+- Selective activation checkpointing (SAC) under a `saved_tensors_hooks` context such as `save_on_cpu` now raises unless `torch.utils.checkpoint.checkpoint` passes `respect_saved_tensors_hooks` explicitly ([#200627](https://github.com/pytorch/pytorch/pull/200627))
+
+  When a `saved_tensors_hooks` context (e.g. `save_on_cpu`) is active around a selective activation checkpoint (SAC) region, in 2.15, those hooks only apply to the inputs of the AC region and do not apply to the tensors saved by SAC. In 2.16 you must either pass `False` if you'd like to preserve the old behavior or `True` to apply the hooks to SAC-saved tensors.
+
+  Version 2.15:
+  ```python
+  with torch.autograd.graph.save_on_cpu():
+      checkpoint(f, x, use_reentrant=False, context_fn=sac_fn)  # FutureWarning
+  ```
+
+  Version 2.16 (to preserve existing behavior):
+  ```python
+  with torch.autograd.graph.save_on_cpu():
+      checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
+                 respect_saved_tensors_hooks=False)
+  ```
+
+  Version 2.16 (if you want the ambient saved tensor hooks to be applied to the SAC-saved tensors):
+  ```python
+  with torch.autograd.graph.save_on_cpu():
+      checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
+                 respect_saved_tensors_hooks=True)
+  ```
 ### deprecation
 ### new features
-- Add `disallow_implicit_grad_accumulation=True` to `Tensor.backward`, `torch.autograd.backward` and `torch.autograd.grad` to raise, naming the tensor and node, where autograd would silently sum gradients ([#203413](https://github.com/pytorch/pytorch/pull/203413))
+- Add `disallow_implicit_grad_accumulation=True` to `Tensor.backward`, `torch.autograd.backward` and `torch.autograd.grad` to raise if the autograd engine would implicitly sum gradients due to a tensor being used multiple times during the forward ([#203413](https://github.com/pytorch/pytorch/pull/203413))
 ### improvements
 - Accept any `Mapping` of tensors, such as a `state_dict`, as `inputs` to `torch.autograd.grad` and `backward` ([#178500](https://github.com/pytorch/pytorch/pull/178500))
 - Make `torch.utils.checkpoint` device-agnostic, so `privateuse1` backends work without patching it ([#196951](https://github.com/pytorch/pytorch/pull/196951))
@@ -36,7 +59,6 @@ for that change instead.
 ### performance
 - Speed up `mean` backward and cut its memory use; its gradient is now an expanded view, as with `sum` ([#202976](https://github.com/pytorch/pytorch/pull/202976))
 - Reduce the overhead of autograd thread-local state ([#201876](https://github.com/pytorch/pytorch/pull/201876))
-  <!-- REVIEW: also stops `torch.inference_mode` from clearing the active checkpoint `GraphExecGroup`; note it? -->
 ### docs
 ### devs
 ### not user facing
