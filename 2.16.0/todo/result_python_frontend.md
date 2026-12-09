@@ -43,22 +43,6 @@ for that change instead.
   >>> torch.save(torch.load("legacy.pt", weights_only=False), "legacy.pt")  # trusted files only
   ```
   <!-- REVIEW: cherry-picked after rc2; the 2.16 output is from the diff, not run. Verify on the next RC. -->
-- Selective activation checkpointing (SAC) under a `saved_tensors_hooks` context such as `save_on_cpu` now raises unless `torch.utils.checkpoint.checkpoint` gets `respect_saved_tensors_hooks` ([#200627](https://github.com/pytorch/pytorch/pull/200627))
-
-  The 2.15 `FutureWarning` is now `RuntimeError: A saved_tensors_hooks context (e.g. save_on_cpu) is active around a selective activation checkpoint (SAC) region`. Pass `False` for the old behavior or `True` to apply the hooks to SAC-saved tensors.
-
-  Version 2.15:
-  ```python
-  with torch.autograd.graph.save_on_cpu():
-      checkpoint(f, x, use_reentrant=False, context_fn=sac_fn)  # FutureWarning
-  ```
-
-  Version 2.16:
-  ```python
-  with torch.autograd.graph.save_on_cpu():
-      checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
-                 respect_saved_tensors_hooks=False)
-  ```
 - Conversions from float64 to float16, bfloat16 and float8 now round once, correctly, instead of twice through float32 ([#204075](https://github.com/pytorch/pytorch/pull/204075))
 
   This applies to casts on CPU and CUDA, `torch.tensor(..., dtype=...)` and Inductor CPU kernels, not Inductor's Triton kernels. Only wrongly rounded results change, but CPU `torch.full` of complex32 beyond 65504 now raises `value cannot be converted to type c10::complex<c10::Half> without overflow`. For the old results, convert through float32: `x.float().half()`.
