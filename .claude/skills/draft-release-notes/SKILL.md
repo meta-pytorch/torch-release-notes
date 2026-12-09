@@ -180,6 +180,9 @@ subagent), about 8 at a time, each with this brief:
 > - When an entry groups several PRs, list all of them, most representative
 >   first (the published notes keep at most the first three, and only for
 >   bc breaking, deprecation and new features).
+> - When a PR's description has text written for the release notes, copy it
+>   as-is instead of summarizing it ("Prefer the author's release-notes text"
+>   in `gen-release-notes`). Whether it is release-notes-ready is your call.
 > - Every entry must be publishable as written, because nobody has to review
 >   it. Where you are not sure (placement, user impact, a claim you could not
 >   verify, a BC example you could not run), keep your best publishable draft
@@ -213,7 +216,8 @@ confidence entries in `miscategorized.md` with their suggestion. Delete
 
 Follow `process-cherry-picks` with `TRACKER`, changed to match 2.15 practice:
 add each merged, user-facing cherry-pick to its **area worksheet** (cite the
-original PR on main, found through the `cherry picked from commit` trailer),
+original PR on main, found through the `cherry picked from commit` trailer,
+and copy release-notes-ready text from its description as-is, as in Phase 2),
 remove entries for changes reverted on the branch, and log every release-branch
 commit and where it went in `<version>/cherrypicks.md`. Release-only, CI, pin
 and test changes go under "not user facing" in the log only. Commit.
@@ -280,7 +284,10 @@ other entries, so reviewers can check it.
 
 1. Apply `gen-final-notes` Steps 3 and 4 (verify BC, deprecation and new-feature
    entries against their PRs; copy-edit; group related PRs) to the
-   **worksheets**, not to `final.md`. Fan out read-only reviewers per worksheet
+   **worksheets**, not to `final.md`. Entries copied from an author's
+   release-notes text keep its wording: polish them only as `gen-release-notes`
+   allows for copied text, and shorten other entries first when the notes need
+   to fit GitHub's limits. Fan out read-only reviewers per worksheet
    group; apply edits serially.
 2. Generate:
    ```bash

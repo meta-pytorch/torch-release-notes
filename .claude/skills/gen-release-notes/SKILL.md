@@ -100,13 +100,42 @@ Only genuinely internal changes stay in `### not user facing`: test-only changes
 
 **Review `result_skip.md` the same way.** `commitlist.py` puts a PR there without anyone reading it: it has no `release notes:` label and is a revert, a codemod, or labeled `topic: not user facing`. Give each PR the same body-level review and move user-facing ones to the worksheet for their area via `miscategorized.md`. Unlabeled BC-breaking changes turn up here (in 2.15 this pass found 118 user-facing PRs, 3 of them BC-breaking).
 
+#### Prefer the author's release-notes text
+
+When a PR's description already contains text written for the release notes,
+copy it as-is instead of summarizing it. This applies in every section, and it
+wins over the condensing and grouping guidance below. Examples are a "Release
+notes", "BC-breaking change" or "User-facing change" section, or a paragraph
+plainly addressed to users that already follows this skill's format.
+
+Whether text is release-notes-ready is your judgment. It is ready when it
+describes what users see in public PyTorch terms and fits the entry's section;
+for BC-breaking changes and deprecations, it also explains what changed, who
+is affected and how to migrate. Motivation, design discussion, implementation
+notes, compatibility matrices and test plans are not release notes, so leave
+them out even when they sit next to ready text.
+
+When you copy it, change only what the worksheet needs:
+- the entry's form: a leading `- `, the PR links, indented continuation lines
+  and before/after code blocks;
+- labels such as "(AI-generated)" in headings, and internal names (see
+  "Formatting standards");
+- grammar and spelling.
+
+Keep the author's wording, structure and examples otherwise. Still verify
+checkable claims against the diff, and run BC examples, as below; if they
+don't hold, correct the text and add a REVIEW comment saying what you changed
+from the author's version.
+
 #### When to fetch PR details
 
-For most PRs, the title is sufficient to categorize. Only fetch additional detail when needed:
+Before writing any entry that is more than a one-line restatement of the title,
+read the PR description for release-notes-ready text (above). For most PRs, the
+title is sufficient to categorize. Fetch additional detail when needed:
 - For potential BC-breaking changes or deprecations, always read the full PR body and diff to write a proper migration guide.
   - Verify concrete behavioral claims against the merged diff, do not trust the PR description for them. Whenever an entry would state a specific, checkable detail, confirm it exists in `gh pr diff <NUM> --repo pytorch/pytorch` before writing it. This applies to config flags, env vars, warnings, or error messages.
   - Then run the before/after snippet on the previous release and the current release candidate, and correct the entry to match what actually ran: error type and text, warning text, return values, and whether the workaround restores the old behavior. If you can't run it (other hardware or OS, or only knowable at release), say so in your report so the owner confirms it.
-  - If the PR author wrote a BC note in the PR description, use it as the entry text with grammar fixes only, and add your verified before/after example after it if it has none.
+  - If the PR author wrote a BC note in the PR description, use it as the entry text (see "Prefer the author's release-notes text"), and add your verified before/after example after it if it has none.
 - For new features, read the PR body to write a clear description.
 - For ambiguous titles, fetch the PR body to determine the correct category.
 

@@ -120,6 +120,7 @@ Group HIGH and MEDIUM confidence PRs by target area. For each area:
 
 After all entries have been moved, ensure each one meets the formatting standards defined in `.claude/skills/gen-release-notes/SKILL.md` under "Category guidelines" (Step 3b). The key points:
 
+- **Any category**: if the PR's description has text written for the release notes, copy it as-is instead of rewriting or condensing it (`gen-release-notes`, "Prefer the author's release-notes text"). Whether it is release-notes-ready is your judgment.
 - **`bc breaking`, `deprecation`, `new features`**: For each entry that is just a bare one-liner (title + PR link with no expanded description below it), fetch the PR body and diff, then rewrite it with the full polished format. BC breaking entries MUST have summary, impact, workaround, and before/after code examples. Deprecation entries MUST have before/after code. New features MUST have a clean description.
 - **All other categories** (`improvements`, `bug fixes`, `performance`, `docs`, `devs`, `not user facing`, `security`): Condensed one-liners are fine, but you MUST clean up noisy title prefixes on every entry. This is a separate pass from the detailed write-ups above — do it for all moved entries regardless of category.
 
