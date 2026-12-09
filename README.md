@@ -29,6 +29,7 @@ publishable release body from whatever is on `main`.
 logged in, and Python with `requests` and `marko`.
 
 **At the branch cut**
+
 1. Run `/draft-release-notes X.Y.0` in this repo. It finds the base tag, the
    cut commit and both release trackers, asks you to confirm them and the
    review deadline (about a week), then drafts every area's worksheet in
@@ -49,6 +50,7 @@ logged in, and Python with `requests` and `marko`.
    points to the issue.
 
 **During the review window**
+
 5. Area owners who choose to review fix their worksheet, resolve its `<!-- REVIEW: ... -->`
    comments, move it from `todo/` to `done/`, and open a PR that mentions the
    issue. Review and merge with one approval. Owners who can't review say so
@@ -61,6 +63,7 @@ logged in, and Python with `requests` and `marko`.
    areas still in `todo/`.
 
 **Before release day**
+
 7. Optionally, replace the AI-generated Highlights with the release blog's
    highlights. If nobody does, the proposal is published without its banner.
 8. Ask for the final review of Highlights, BC-breaking changes, deprecations
@@ -73,6 +76,7 @@ logged in, and Python with `requests` and `marko`.
    review, but never waits for one.
 
 **Release day**
+
 10. Paste `final.md` into a draft GitHub release, check the rendering, publish
     it at the button-press meeting, and close the issue.
 
