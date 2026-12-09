@@ -147,6 +147,7 @@ for that change instead.
   <!-- REVIEW: owner may want #205197 under bc breaking -->
 - Retire Flight Recorder entries for coalesced P2P ops at batch completion ([#203539](https://github.com/pytorch/pytorch/pull/203539))
 - Fix token-switch MoE dispatch crashes and offsets, and the `nccl4py` entry point ([#197194](https://github.com/pytorch/pytorch/pull/197194), [#200863](https://github.com/pytorch/pytorch/pull/200863))
+- Fix the `nccl` backend registering every new CUDA caching-allocator segment with each NCCL communicator on its device, which slowed allocation. As with the previous `nccl` implementation, default-pool segments are registered only with `TORCH_NCCL_USE_TENSOR_REGISTER_ALLOCATOR_HOOK=1`, and an invalid value now warns instead of terminating the process ([#208215](https://github.com/pytorch/pytorch/pull/208215))
 ### performance
 - Stop `get_future()` on `nccl` work from blocking the stream, restoring DDP overlap ([#204533](https://github.com/pytorch/pytorch/pull/204533))
 - Place Mooncake transport host memory on its NUMA node ([#204113](https://github.com/pytorch/pytorch/pull/204113))
