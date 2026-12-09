@@ -17,10 +17,27 @@ def get_arg_parser():
     parser.add_argument('-o', '--output', required=True)
     parser.add_argument('-v', '--version', default=None,
                         help='release version for the title (default: inferred from --dir)')
-    parser.add_argument('--short-links', action='store_true',
-                        help='write PR links as #N, which GitHub renders as links; '
-                             'use for the published release body, which has a size limit')
+    parser.add_argument('--publish', '--short-links', dest='publish', action='store_true',
+                        help='write the release body for publishing: PR links as #N (GitHub '
+                             'renders them as links, and the body has a size limit), without '
+                             'REVIEW comments or the AI-generated Highlights banner')
     return parser
+
+
+# Reviewer notes that the published body drops. Reviews are optional, so
+# publishing never waits for them: an unresolved REVIEW comment or an
+# unreplaced Highlights proposal is published as drafted, without the note.
+FULL_PR_LINK = re.compile(r'\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)')
+REVIEW_LINE = re.compile(r'^[ \t]*<!-- REVIEW:(?:(?!-->).)*-->[ \t]*\n', re.M | re.S)
+REVIEW_INLINE = re.compile(r'[ \t]*<!-- REVIEW:(?:(?!-->).)*-->', re.S)
+AI_BANNER = re.compile(r'^> \*\*AI-generated proposal\.\*\*[^\n]*\n\n?', re.M)
+
+
+def publish_text(text):
+    text = FULL_PR_LINK.sub(r'#\1', text)
+    text = REVIEW_LINE.sub('', text)
+    text = REVIEW_INLINE.sub('', text)
+    return AI_BANNER.sub('', text)
 
 
 # returns a tuple of (module name, dict of category name -> [list of commits])
@@ -340,12 +357,11 @@ def main(args):
         with open(highlights_path, 'r') as f:
             highlights = f.read().strip()
     write_output(per_category_commits, args.output, version, highlights)
-    if args.short_links:
+    if args.publish:
         with open(args.output) as f:
             text = f.read()
-        text = re.sub(r'\[#(\d+)\]\(https://github\.com/pytorch/pytorch/pull/\d+\)', r'#\1', text)
         with open(args.output, 'w') as f:
-            f.write(text)
+            f.write(publish_text(text))
 
 
 if __name__ == "__main__":

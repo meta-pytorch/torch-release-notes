@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 with contextlib.redirect_stdout(io.StringIO()):
-    from merge import cap_pr_links, write_output
+    from merge import cap_pr_links, publish_text, write_output
 
 
 def link(n):
@@ -37,6 +37,26 @@ class CapPrLinksTest(unittest.TestCase):
     def test_text_in_parentheses_is_not_a_link_group(self):
         entry = f"Fix `f(x)` for empty inputs (see the docs) ({link(1)})"
         self.assertEqual(cap_pr_links(entry, 0), "Fix `f(x)` for empty inputs (see the docs)")
+
+
+class PublishTextTest(unittest.TestCase):
+    def test_drops_reviewer_notes_and_shortens_links(self):
+        text = (
+            "# Highlights\n\n"
+            "> **AI-generated proposal.** Drafted from this release's New Features entries.\n\n"
+            f"- **Faster things** ({link(1)})\n\n"
+            f"- Fix a crash ({link(2)}) <!-- REVIEW: inline note -->\n"
+            "  <!-- REVIEW: a note on its own line -->\n"
+            "- Fix another crash (#3)\n"
+        )
+        self.assertEqual(
+            publish_text(text),
+            "# Highlights\n\n- **Faster things** (#1)\n\n- Fix a crash (#2)\n- Fix another crash (#3)\n",
+        )
+
+    def test_a_note_never_swallows_the_text_after_it(self):
+        text = "- A <!-- REVIEW: x --> kept\n- B\n  <!-- REVIEW: y -->\n- C\n"
+        self.assertEqual(publish_text(text), "- A kept\n- B\n- C\n")
 
 
 class WriteOutputTest(unittest.TestCase):

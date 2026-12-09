@@ -1,4 +1,4 @@
-The draft release notes for PyTorch <version> are in [`<version>/`](<tree>) in this repository. An AI agent drafted every area's notes from the release's commits, and they now need a review by people who know each area. If you're tagged below, please review your area by **<deadline>**. Areas still in `todo/` then ship as drafted. Anyone who knows an area is welcome to review it.
+The draft release notes for PyTorch <version> are in [`<version>/`](<tree>) in this repository. An AI agent drafted every area's notes from the release's commits, and the draft can be published as it is. A review by people who know each area makes it better, so if you're tagged below, please review your area by **<deadline>** if you can. Reviews are optional: areas still in `todo/` then ship as drafted. Anyone who knows an area is welcome to review it.
 
 ## How to review
 
@@ -15,7 +15,7 @@ Ask questions here. If you can't review your area, say so here so someone else c
 
 ## Audit items
 
-These come from the release's public API and BC-linter audits and need the tagged person's action. Reply here when one is done.
+These come from the release's public API and BC-linter audits. Each asks the tagged person to act in pytorch/pytorch; the release notes don't depend on them. Reply here when one is done.
 
 <audit items>
 
