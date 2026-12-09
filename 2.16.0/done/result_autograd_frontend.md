@@ -28,7 +28,7 @@ for that change instead.
 ### bc breaking
 - Selective activation checkpointing (SAC) under a `saved_tensors_hooks` context such as `save_on_cpu` now raises unless `torch.utils.checkpoint.checkpoint` passes `respect_saved_tensors_hooks` explicitly ([#200627](https://github.com/pytorch/pytorch/pull/200627))
 
-  When a saved_tensors_hooks context (e.g. save_on_cpu) is active around a selective activation checkpoint (SAC) region`, in 2.15, those hooks only apply to the inputs of the AC region and do not apply to the tensors saved by SAC. In 2.16 you must either pass `False` if you'd like to preserve the old behavior or `True` to apply the hooks to SAC-saved tensors.
+  When a `saved_tensors_hooks` context (e.g. `save_on_cpu`) is active around a selective activation checkpoint (SAC) region, in 2.15, those hooks only apply to the inputs of the AC region and do not apply to the tensors saved by SAC. In 2.16 you must either pass `False` if you'd like to preserve the old behavior or `True` to apply the hooks to SAC-saved tensors.
 
   Version 2.15:
   ```python
@@ -47,7 +47,7 @@ for that change instead.
   ```python
   with torch.autograd.graph.save_on_cpu():
       checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
-                 respect_saved_tensors_hooks=True
+                 respect_saved_tensors_hooks=True)
   ```
 ### deprecation
 ### new features
