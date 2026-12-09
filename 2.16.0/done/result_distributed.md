@@ -32,15 +32,14 @@ for that change instead.
 
   Version 2.15:
   ```python
-  fused_all_gather_scaled_matmul(A, [B], A_scale, [B_scale], dim, group, result_scales=[None], ...)
+  fused_all_gather_scaled_matmul(A, [B], A_scale, [B_scale], dim, group, biases, result_scales, out_dtypes, use_fast_accum)
   ```
 
   Version 2.16:
   ```python
   tw, ns = ScalingType.TensorWise.value, SwizzleType.NO_SWIZZLE.value
-  fused_all_gather_scaled_matmul(A, [B], A_scale, tw, ns, [B_scale], tw, ns, dim, group, ...)
+  fused_all_gather_scaled_matmul(A, [B], A_scale, tw, ns, [B_scale], tw, ns, dim, group, biases, out_dtypes, use_fast_accum)
   ```
-  <!-- REVIEW: authors call these ops private, but 2.16 documents them as experimental; confirm bc breaking. Checked on CPU only. -->
 ### deprecation
 ### new features
 - Support MXFP8 block scaling in the fused async-TP ops `fused_all_gather_scaled_matmul` and `fused_scaled_matmul_reduce_scatter` ([#205970](https://github.com/pytorch/pytorch/pull/205970))
@@ -53,7 +52,6 @@ for that change instead.
 - Fix RNG op compile failures and skipped joint-graph pattern passes under `compile_on_one_rank` ([#196152](https://github.com/pytorch/pytorch/pull/196152), [#201491](https://github.com/pytorch/pytorch/pull/201491))
 - Fix eager `DeviceMesh` subgroup rank order, and eager `init_device_mesh` on backends without split support such as XCCL ([#201949](https://github.com/pytorch/pytorch/pull/201949), [#187891](https://github.com/pytorch/pytorch/pull/187891))
 - Fix intermittent `Cannot call numel() on tensor with symbolic sizes/strides` compiling DDP ([#199422](https://github.com/pytorch/pytorch/pull/199422))
-- Fix Mooncake transfers in `torch.distributed._transport` sometimes never completing ([#203623](https://github.com/pytorch/pytorch/pull/203623))
 ### performance
 - Free each pipeline microbatch's loss graph after its backward to lower peak memory ([#199574](https://github.com/pytorch/pytorch/pull/199574))
 ### docs
