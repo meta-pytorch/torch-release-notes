@@ -78,9 +78,9 @@ for that change instead.
 ### deprecation
 ### new features
 ### improvements
-- Support `keepdim=True` and `dtype` in full-reduction norms of sparse COO tensors (`torch.linalg.vector_norm`, `torch.norm` and `Tensor.norm`), which raised before ([#192443](https://github.com/pytorch/pytorch/pull/192443))
+- Support `keepdim=True` in full-reduction norms of sparse COO tensors (`torch.linalg.vector_norm`, `torch.norm` and `Tensor.norm`), and `dtype` in `torch.linalg.vector_norm` and in `torch.norm` and `Tensor.norm` with a numeric `p`, which raised before ([#192443](https://github.com/pytorch/pytorch/pull/192443))
 ### bug fixes
-- Fix silently wrong results from CUDA `torch.addmm` with a sparse CSR `input` and sparse CSR or CSC `mat1` and `mat2` when `beta != 0` and the sparsity pattern of `input` differs from that of `mat1 @ mat2` ([#202778](https://github.com/pytorch/pytorch/pull/202778))
+- Fix silently wrong results from `torch.addmm` with sparse compressed tensors: on CUDA with a sparse CSR `input` and sparse CSR or CSC `mat1` and `mat2` when `beta != 0` and the sparsity pattern of `input` differs from that of `mat1 @ mat2`, and on CPU and CUDA with sparse CSC `input`, `mat1` and `mat2` when the result has a different nnz than `input` ([#202778](https://github.com/pytorch/pytorch/pull/202778))
 - Fix wrong values when converting a sparse COO tensor with non-contiguous indices, such as one built from a transposed `(nnz, 2)` coordinate list, to CSR or BSR ([#202883](https://github.com/pytorch/pytorch/pull/202883))
 - Fix `INTERNAL ASSERT FAILED` from `torch.bmm` and `torch.baddbmm` with batched sparse CSR inputs on CUDA, which now return the product, and from `torch.sspaddmm` with a non-sparse `self` or `out`, which now raises a clear error ([#199650](https://github.com/pytorch/pytorch/pull/199650), [#199783](https://github.com/pytorch/pytorch/pull/199783))
 - Fix a crash (SIGFPE on x86) in sparse COO `mul` when a sparse dimension has size 0, or when the product of the sparse sizes is a multiple of 2^32, such as 65536 × 65536 ([#204266](https://github.com/pytorch/pytorch/pull/204266))
