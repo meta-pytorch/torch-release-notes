@@ -22,7 +22,8 @@ and a regenerable `final.md`.
 
 1. The release-notes owner runs this skill. It drafts `<version>/` in one PR,
    which the owner reviews and merges.
-2. The owner opens the review issue this skill writes. It lists every area's
+2. The owner opens the review issue this skill writes, labeled
+   `release-notes-review`. It lists every area's
    worksheet, tags its suggested owners, and lists the audit items, tagging the
    PR authors who need to act. Every request, question and reminder goes on
    that issue: the owner never messages anyone individually. One short
@@ -329,12 +330,15 @@ announcement. Then, each step only with the owner's OK:
    phases run and the numbers above, and says the content is AI-generated and
    awaiting review. The owner reviews and merges it; the issue links to
    worksheets on `main`, so it comes first.
-2. Open the issue with every @-mention already in the body. Anyone added later
-   is tagged in a comment.
+2. Open the issue with the `release-notes-review` label and with every
+   @-mention already in the body. Anyone added later is tagged in a comment.
    ```bash
-   gh issue create --repo meta-pytorch/torch-release-notes \
+   gh issue create --repo meta-pytorch/torch-release-notes --label release-notes-review \
        --title "[$VERSION] Release notes review" --body-file "$SCRATCH/review-issue.md"
    ```
+   The label marks every release's review issue, and refresh finds the issue
+   by it. If `gh` reports that the label doesn't exist, create it once:
+   `gh label create release-notes-review --repo meta-pytorch/torch-release-notes --description "A release's release-notes review issue"`.
 3. The owner posts the announcement everywhere the release notes are
    announced, with the issue link filled in.
 
@@ -350,7 +354,7 @@ an entry a dev changed stays as they wrote it.
 4. Update the issue's Areas table, keeping the rest of the body (checked audit
    items, edits) as it is:
    ```bash
-   N=$(gh issue list --repo meta-pytorch/torch-release-notes --state all \
+   N=$(gh issue list --repo meta-pytorch/torch-release-notes --state all --label release-notes-review \
        --search "[$VERSION] Release notes review in:title" --json number -q '.[0].number')
    gh issue view "$N" --repo meta-pytorch/torch-release-notes --json body -q .body > "$SCRATCH/live.md"
    python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \

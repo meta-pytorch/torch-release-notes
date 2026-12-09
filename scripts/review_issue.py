@@ -8,9 +8,11 @@ audit items that need someone's action. Every request, question and reminder
 goes on the issue, so nobody has to be messaged individually.
 
 Usage:
-    # body for a new issue
+    # body for a new issue, which is opened with the release-notes-review label
     python3 scripts/review_issue.py 2.16.0 --pytorch-repo ../pytorch \\
         --deadline "Friday, December 11" --audit-items audit-items.md > body.md
+    gh issue create --repo meta-pytorch/torch-release-notes --label release-notes-review \\
+        --title "[2.16.0] Release notes review" --body-file body.md
 
     # refresh the Areas table of the live issue, keeping everything else
     gh issue view N --repo meta-pytorch/torch-release-notes --json body -q .body > live.md
