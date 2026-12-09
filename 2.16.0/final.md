@@ -360,28 +360,31 @@ RuntimeError: torch.linalg.svd: unknown svd driver foo. Expected one of gesvd, g
 
 ### Each profiler session now decides for itself whether to trace the GPU ([#202625](https://github.com/pytorch/pytorch/pull/202625))
 
-Previously the first session decided for all later ones, so a CPU-only first session left later GPU sessions with no device events. CPU-only sessions now never record device runtime or driver events, so filters such as `{ProfilerActivity.CPU: ["CUDA_RUNTIME"]}` return nothing; add `ProfilerActivity.CUDA` (or `XPU`). `toggle_collection_dynamic` no longer starts device tracing in a CPU-only or stopped session.
+In 2.15 the first session in a process decided for every later one. After a CPU-only first session, later sessions that asked for `ProfilerActivity.CUDA` recorded no GPU events. After a CUDA session, later CPU-only sessions still recorded CUDA runtime events such as `cudaLaunchKernel`. Each session now records only the activities it asks for. CPU-only sessions never record device runtime or driver events (CUDA, HIP or XPU), so filters such as `{ProfilerActivity.CPU: ["CUDA_RUNTIME"]}` return nothing; request them under the device activity instead, as in `{ProfilerActivity.CUDA: ["CUDA_RUNTIME"]}`. `toggle_collection_dynamic(True, [ProfilerActivity.CUDA])` on a stopped profiler no longer turns on GPU tracing for later sessions, and toggling `ProfilerActivity.CPU` on in a session that doesn't collect CPU now warns instead of crashing.
 
 Version 2.15:
 ```python
-with profile(activities=[ProfilerActivity.CPU]):
-    model(x)  # CUDA runtime events if an earlier session traced CUDA
+with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]):
+    model(x)
+with profile(activities=[ProfilerActivity.CPU]) as prof:
+    model(x)  # prof.events() includes cudaLaunchKernel
 ```
 
 Version 2.16:
 ```python
-with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]):
-    model(x)  # CUDA runtime events
+with profile(activities=[ProfilerActivity.CPU]) as prof:
+    model(x)  # no CUDA runtime events, even after a CUDA session
+with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: ["CUDA_RUNTIME"]}]) as prof:
+    model(x)  # cudaLaunchKernel, no GPU kernels
 ```
-<!-- REVIEW: Not run (needs a GPU); confirm the symptoms. -->
 
 ### `export_chrome_trace` now raises when it cannot write, and keeps the trace for a retry ([#203080](https://github.com/pytorch/pytorch/pull/203080))
 
-Previously a failed export only logged `Failed to open '...'`, and a retry raised `RuntimeError: Trace is already saved.` It now raises `RuntimeError: Failed to save trace to '<path>': <reason>`. Compressed exports still raise `OSError`, but no longer consume the trace. Create the directory first or catch the error.
+Previously a failed export only logged `Failed to open '...'`, and a retry raised `RuntimeError: Trace is already saved.` It now raises `RuntimeError: Failed to save trace to '<path>': <reason>`, and a later export to a writable path succeeds. Compressed exports still raise `OSError`, but no longer consume the trace. Create the directory first or catch the error.
 
 Version 2.15:
 ```python
->>> prof.export_chrome_trace("/nonexistent_dir/trace.json")
+>>> prof.export_chrome_trace("/nonexistent_dir/trace.json")  # logs an error and returns
 >>> prof.export_chrome_trace("trace.json")
 RuntimeError: Trace is already saved.
 ```
@@ -390,31 +393,33 @@ Version 2.16:
 ```python
 >>> prof.export_chrome_trace("/nonexistent_dir/trace.json")
 RuntimeError: Failed to save trace to '/nonexistent_dir/trace.json': No such file or directory
+>>> prof.export_chrome_trace("trace.json")  # writes the trace
 ```
 
 ### Cuspy (`torch.profiler.CuspyConfig`) now requires a PyTorch build with CUDA 13.5 or newer and libcupti 13.5 or newer ([#203609](https://github.com/pytorch/pytorch/pull/203609))
 
-In 2.15 Cuspy checked only for libcupti 13.3+, which a newer `cupti-python` wheel could satisfy on CUDA 13.2 builds, where Cuspy could hang. On the default CUDA 13.2 and the CUDA 13.4 wheels, starting a Cuspy profile now raises `RuntimeError: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2`, and an older libcupti raises `RuntimeError: Cuspy requires libcupti >= 130500; ...`. CUDA graph Python launch stacks (`annotation_config={"record_py_stacks": True}`) have the same requirement. Install the CUDA 13.5 wheels to keep using Cuspy.
+In 2.15 Cuspy checked only for libcupti 13.3+, which a newer `cupti-python` wheel could satisfy on CUDA 13.2 builds, where Cuspy could hang. On the default CUDA 13.2 and the CUDA 13.4 wheels, Cuspy now stays off and logs `Cuspy observer unavailable: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2` when the profile starts; an older libcupti logs `Cuspy requires libcupti >= 130500; ...`. The profile still runs, but `export_chrome_trace` warns `Cuspy observer unavailable; skipping chrome trace export` and writes no file. Install the CUDA 13.5 wheels to keep using Cuspy.
 
-Version 2.15:
+Version 2.15 (CUDA 13.2 wheel with `cupti-python` 13.5):
 ```python
 >>> from torch.profiler import profile, ProfilerActivity, ProfilerActivityConfig, CuspyConfig
 >>> cfg = ProfilerActivityConfig(profiler_configs=[CuspyConfig()])
->>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cfg}]):
+>>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cfg}]) as prof:
 ...     torch.ones(1024, device="cuda").sum()
-# profiles on a CUDA 13.2 build with libcupti >= 13.3
+# Cuspy starts
 ```
 
-Version 2.16:
+Version 2.16 (same setup):
 ```python
->>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cfg}]):
+>>> with profile(activities=[ProfilerActivity.CPU, {ProfilerActivity.CUDA: cfg}]) as prof:
 ...     torch.ones(1024, device="cuda").sum()
-RuntimeError: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2
+W... Cuspy observer unavailable: Cuspy requires a PyTorch build with CUDA >= 13.5; this build reports CUDA 13.2
+>>> prof.export_chrome_trace("trace.json")
+UserWarning: Cuspy observer unavailable; skipping chrome trace export
 ```
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cu135
 ```
-<!-- REVIEW: Cuspy profiler API floor change labeled releng; example not run (needs a CUDA GPU), error text from torch/profiler/_cuspy/core.py on release/2.16; confirm it surfaces at profile start -->
 
 ## FX
 
@@ -640,21 +645,35 @@ c10::checked_convert<uint8_t, int64_t>(-1, "uint8_t");
 c10::unsafe_wrapping_convert<uint8_t, int64_t>(-1, "uint8_t");  // 255
 ```
 
-### Each `GeneratorImpl` now owns its Python `torch.Generator` wrapper, and `set_pyobj()` is removed ([#205951](https://github.com/pytorch/pytorch/pull/205951))
+### Each `GeneratorImpl` now owns its own canonical Python `torch.Generator` wrapper, and `set_pyobj()` is removed ([#205951](https://github.com/pytorch/pytorch/pull/205951))
 
-A generator passed through C++ returns to Python as the same object, keeping its subclass and attributes. Calling `set_pyobj()` fails with `error: ... has no member named 'set_pyobj'`; clear the wrapper slot instead.
+For an undefined input, `THPGenerator_initDefaultGenerator` now returns a new reference to `None` through `THPGenerator_Wrap` instead of creating an empty `Generator` wrapper that points to an undefined C++ `GeneratorImpl`.
+
+A generator passed through C++ returns to Python as the same object, keeping its subclass and attributes. Calling `set_pyobj()` fails with `error: ... has no member named 'set_pyobj'`; to properly clean up a native Generator, clear the wrapper slot instead.
 
 Version 2.15:
 ```cpp
-gen.set_pyobj(nullptr);
+if (self->cdata.defined()) {
+  self->cdata.set_pyobj(nullptr);
+  self->cdata.~Generator();
+}
+Py_TYPE(_self)->tp_free(_self);
 ```
 
 Version 2.16:
 ```cpp
-auto* slot = gen.unsafeGetGeneratorImpl()->pyobj_slot();
-if (slot->load_pyobj() == self) slot->clear();
+if (self->cdata.defined()) {
+auto* slot = self->cdata.unsafeGetGeneratorImpl()->pyobj_slot();
+if (slot->load_pyobj() == _self) {
+  TORCH_INTERNAL_ASSERT(
+      self->cdata.getIntrusivePtr().use_count() == 1);
+  slot->clear();
+}
+}
+PyObject_ClearWeakRefs(_self);
+self->cdata.~Generator();
+Py_TYPE(_self)->tp_free(_self);
 ```
-<!-- REVIEW: the 2.16 code compiles but was not run in a real dealloc. -->
 
 ### `std::numeric_limits<c10::Float8_*>::has_denorm` is now a `std::float_denorm_style`, not a `bool` ([#204209](https://github.com/pytorch/pytorch/pull/204209))
 
@@ -884,37 +903,56 @@ RuntimeError: TorchScript archives are no longer supported by torch.load. ...
 
 ## Sparse Frontend
 
-### Sparse compressed `out=` tensors with non-contiguous `values()` are now written through the view, and a result with a different nnz raises ([#203228](https://github.com/pytorch/pytorch/pull/203228))
+### Sparse compressed `out=` and in-place results with non-contiguous `values()` are now written through the view, and raise when the result has a different nnz ([#203228](https://github.com/pytorch/pytorch/pull/203228))
 
-This affects CSR, CSC, BSR and BSC `out=` in `torch.add`, `mm`, `addmm`, `mul` and `torch.sparse.sampled_addmm`, plus `add_`, `mul_` and `resize_`. Before, they wrote wrong values or replaced the view. To migrate, pass an `out=` with contiguous values, e.g. `out.clone()`.
+This applies to sparse compressed (CSR, CSC, BSR and BSC) tensors whose `values()` is a non-contiguous view.
+
+`torch.add`, `torch.mm`, `torch.addmm` and `torch.sparse.sampled_addmm` with such an `out=`, and `Tensor.add_`, now write the result through the view on CPU and CUDA. Before, the result was wrong and the storage between the view's elements was overwritten.
+
+When the result has a different nnz, these ops, as well as `torch.mul` with `out=` and `Tensor.mul_`, now raise a `RuntimeError` instead of restriding the view. The exception is a result with nnz 0: then the values shrink to zero elements, as with `Tensor.zero_()`. `Tensor.resize_as_sparse_`, and `Tensor.resize_` / `Tensor.resize_as_` on a sparse compressed tensor, raise the same error when the values change to another non-empty shape. For BSR, BSC and hybrid CSR/CSC (`dense_dim > 0`) tensors with non-contiguous values, `Tensor.resize_` almost always raises.
+
+To get the previous result, call the op without `out=`, or pass an `out=` whose values are contiguous, for example `torch.sparse_csr_tensor(out.crow_indices(), out.col_indices(), out.values().contiguous(), out.shape)`. `out.clone()` is not enough for BSR and BSC tensors with transposed blocks, because the clone keeps their non-contiguous strides.
 
 Version 2.15:
 ```python
->>> torch.add(a, c, out=out)  # out.values() non-contiguous, nnz differs
-# succeeds and replaces out's values
+>>> a = torch.tensor([[1., 2.], [3., 4.]]).to_sparse_csr()
+>>> values = torch.zeros(4)[::2]  # non-contiguous view
+>>> out = torch.sparse_csr_tensor(torch.tensor([0, 1, 2]), torch.tensor([0, 1]), values, (2, 2))
+>>> torch.mul(a, a, out=out)  # the result has nnz 4, out has nnz 2
+tensor(crow_indices=tensor([0, 2, 4]),
+       col_indices=tensor([0, 1, 0, 1]),
+       values=tensor([ 1.,  4.,  9., 16.]), size=(2, 2), nnz=4,
+       layout=torch.sparse_csr)
+>>> out.values().is_contiguous()  # the view was restrided
+True
 ```
 
 Version 2.16:
 ```python
->>> torch.add(a, c, out=out)
-RuntimeError: resizing the non-contiguous values of a sparse compressed tensor from size [2] to [4] is not supported: ...
+>>> torch.mul(a, a, out=out)
+RuntimeError: resizing the non-contiguous values of a sparse compressed tensor from size [2] to [4] is not supported: the values must be contiguous or already have the same shape as the result. This usually means that out= (or self of an in-place op) has non-contiguous values and a different nnz than the result
 ```
 
-### Sparse-dense matrix products now honor `torch.use_deterministic_algorithms(True)`: CUDA uses slower deterministic cuSPARSE algorithms and ROCm raises ([#202968](https://github.com/pytorch/pytorch/pull/202968))
+### Sparse-dense matrix products now honor `torch.use_deterministic_algorithms(True)`: CUDA switches to deterministic cuSPARSE algorithms, and ROCm raises ([#202968](https://github.com/pytorch/pytorch/pull/202968))
 
-This covers `mm`, `addmm`, `matmul`, `mv`, `addmv`, `bmm`, `baddbmm`, `hspmm` and `torch.sparse.mm` with COO, CSR or CSC operands. ROCm has no deterministic SpMM, so it raises `... does not have a deterministic implementation`. Pass `warn_only=True` to warn instead.
+This only changes deterministic mode; the default mode is unchanged.
+
+On CUDA, `torch.mm`, `torch.addmm`, `torch.sparse.mm`, `torch.sparse.addmm` and `torch.matmul` with a sparse COO, CSR or CSC operand, `torch.mv` (COO, CSR, CSC), `torch.addmv` (CSR, CSC), `torch.bmm` and `torch.baddbmm` with a batched CSR tensor, and `torch.hspmm` now use deterministic cuSPARSE algorithms. They can be slower: on a matrix with one very dense row, `mm` took 5.8× as long with COO and 17.9× with CSR.
+
+On ROCm, the same calls, except `torch.bmm` with a sparse COO tensor, now raise the nondeterministic-algorithm error, or warn with `warn_only=True`. This includes the backward of `torch.sparse.mm`. hipSPARSE documents no deterministic SpMM algorithm. Before, they ran without an error. To run them anyway, pass `warn_only=True` to `torch.use_deterministic_algorithms`, or turn deterministic mode off around the call.
 
 Version 2.15 (ROCm):
 ```python
->>> torch.mm(sparse_csr, dense)  # deterministic mode on: runs
+>>> torch.use_deterministic_algorithms(True)
+>>> torch.mm(sparse_csr, dense)  # runs, with a nondeterministic algorithm
 ```
 
 Version 2.16 (ROCm):
 ```python
+>>> torch.use_deterministic_algorithms(True)
 >>> torch.mm(sparse_csr, dense)
-RuntimeError: addmm_out_sparse_compressed_cuda does not have a deterministic implementation, ...
+RuntimeError: addmm_out_sparse_compressed_cuda does not have a deterministic implementation, but you set 'torch.use_deterministic_algorithms(True)'. You can turn off determinism just for this operation, or you can use the 'warn_only=True' option, if that's acceptable for your application. You can also file an issue at https://github.com/pytorch/pytorch/issues to help us prioritize adding deterministic support for this operation.
 ```
-<!-- REVIEW: not run; needs ROCm -->
 
 # Deprecations
 
@@ -926,6 +964,7 @@ A future release will keep the saved dtype of state such as `exp_avg`. Now `load
 
 Version 2.15:
 ```python
+# assuming param dtype is bf16
 opt.load_state_dict(sd)  # fp32 state cast to bf16
 ```
 
@@ -1002,7 +1041,8 @@ with torch.profiler.profile(with_modules=False):  # no warning
 
 Version 2.16:
 ```python
-with torch.profiler.profile():  # passing with_modules warns
+with torch.profiler.profile(with_modules=False):  # FutureWarning
+with torch.profiler.profile():  # no warning
 ```
 
 ## FX
@@ -1120,7 +1160,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Profiler
 
-- Export Zstandard-compressed Chrome traces by passing a `.zst` path to `export_chrome_trace`; it is faster than gzip and needs `zstandard` or `pyzstd` ([#200614](https://github.com/pytorch/pytorch/pull/200614))
+- Export Zstandard-compressed Chrome traces by passing a `.zst` path to `export_chrome_trace`. It is faster than gzip and needs `zstandard` or `pyzstd`; without either it raises `ImportError` (2.15 wrote uncompressed JSON to the path) ([#200614](https://github.com/pytorch/pytorch/pull/200614))
 
 ## FX
 
@@ -1152,12 +1192,12 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## C++ Frontend
 
+- Add stable ABI conversions between C++ values and Python objects, such as layouts, strings and generators ([#205956](https://github.com/pytorch/pytorch/pull/205956), [#205955](https://github.com/pytorch/pytorch/pull/205955), [#205958](https://github.com/pytorch/pytorch/pull/205958))
 - Add 15 stable ABI ops, including `mm_out`, `flip`, `masked_select`, `slice`, `empty_strided`, `nonzero` and `roll` ([#197441](https://github.com/pytorch/pytorch/pull/197441), [#205574](https://github.com/pytorch/pytorch/pull/205574), [#205765](https://github.com/pytorch/pytorch/pull/205765))
 - Add `Tensor::is_conj()`, `is_neg()`, `is_inference()`, `torch::stable::InferenceMode` and `STABLE_TORCH_WARN(_ONCE)` to the stable ABI ([#203726](https://github.com/pytorch/pytorch/pull/203726), [#205395](https://github.com/pytorch/pytorch/pull/205395), [#200065](https://github.com/pytorch/pytorch/pull/200065))
 - Add stable ABI `torch::stable::cpublas` (`brgemm` and others), `cpu::get_cpu_capability` and a CUDA BLAS handle shim ([#204470](https://github.com/pytorch/pytorch/pull/204470), [#206496](https://github.com/pytorch/pytorch/pull/206496), [#206529](https://github.com/pytorch/pytorch/pull/206529))
-- Add stable ABI conversions between C++ values and Python objects, such as layouts, strings and generators ([#205956](https://github.com/pytorch/pytorch/pull/205956), [#205955](https://github.com/pytorch/pytorch/pull/205955), [#205958](https://github.com/pytorch/pytorch/pull/205958))
 - Make `TransposeType`, `Math.h`/`zmath.h` functions and `HeaderOnlyArrayRef` printing header-only ([#204244](https://github.com/pytorch/pytorch/pull/204244), [#195038](https://github.com/pytorch/pytorch/pull/195038), [#200425](https://github.com/pytorch/pytorch/pull/200425))
-- Add `torch::stable::add` to the stable ABI, available when targeting PyTorch 2.16 ([#196762](https://github.com/pytorch/pytorch/pull/196762))
+- Add `torch::stable::add` to the stable ABI ([#196762](https://github.com/pytorch/pytorch/pull/196762))
 
 ## CUDA
 
@@ -1266,10 +1306,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Profiler
 
 - Add `XPU_SYNC` events and overhead API ids to XPU traces, and limit `XPU_DRIVER` to launches and memory ops
-
-- Report ROCm fill and copy kernels as `gpu_memset`/`gpu_memcpy`, and take kernel dimensions from dispatch records
-  <!-- REVIEW: Renames ROCm fill/copy events in `key_averages()`; bc breaking? Needs ROCm. -->
-
+- Report the ROCm runtime's fill and copy kernels (`__amd_rocclr_*`) as `gpu_memset`/`gpu_memcpy` events with memset and memcpy names, as on CUDA, and record grid and block sizes for kernels without a launch call, such as HIP graph replays
 - Read CUDA event graph node IDs from CUPTI 13.5 in Cuspy
 
 ## FX
@@ -1478,7 +1515,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Complex Frontend
 
-- Extend experimental complex support in `torch.compile` to in-place views, FFT, linalg and more ops, and fix `view_as_complex`, `complex` and `polar` on real inputs
+- Extend the experimental, opt-in complex support in `torch.compile` (`torch._functorch.config.enable_complex_wrapper = True`) to `torch.fft` ops, `torch.linalg` ops such as `det`, `qr`, `svdvals` and `eigvals`, `index_put`, `index_copy` and `index_fill`, and more ops including `lerp`, `logsumexp`, `roll`, `tril`, `addcmul` and `vdot`. These previously failed to compile with `Multiple dispatch failed for ...; all __torch_dispatch__ handlers returned NotImplemented`
 
 ## JIT
 
@@ -1488,8 +1525,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Sparse Frontend
 
-- Support `keepdim=True` and `dtype` in `torch.norm` on sparse COO tensors
-- Key tuned Triton BSR kernel parameters by the input's device, for non-CUDA accelerators
+- Support `keepdim=True` in full-reduction norms of sparse COO tensors (`torch.linalg.vector_norm`, `torch.norm` and `Tensor.norm`), and `dtype` in `torch.linalg.vector_norm` and in `torch.norm` and `Tensor.norm` with a numeric `p`, which raised before
 
 # Bug Fixes
 
@@ -1515,7 +1551,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Optimizer
 
-- Fix `swa_utils.update_bn` resetting every submodule to the root module's training mode
+- `swa_utils.update_bn` now resets every submodule to its own training mode (not the root module's training mode)
 
 ## Distributed
 
@@ -1592,11 +1628,11 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Profiler
 
-- Fix crashes at exit with a running profiler and in the ROCm profiler
-- Fix wrong event timestamps at teardown and clock calibration
-- Fix `record_shapes=True` misattributing shapes with placeholder tensors
+- Fix a segfault at exit when a profiler is left running, including with `profile_all_threads`, and ROCm profiler crashes during trace processing and teardown
+- Fix wrong timestamps for CPU events that end after the trace stops, on Windows and macOS builds without Kineto, and for events recorded before clock calibration
+- Fix `record_shapes=True` attaching the wrong inputs and collective metadata to later ops after an op takes a tensor with inaccessible data, such as a CUDA graph tree output or an activation checkpointing placeholder
 - Fix CUDA event-record correlation with CUDA 13 and hangs on older drivers
-- Fix compressed, Python and Cuspy trace exports, and a spurious activity-type warning
+- Fix compressed exports dropping files Kineto writes next to the trace, wrong `External id`s on XPU events in the Python exporter, Cuspy buffer decoding and `.pftrace` exports, and a spurious `Unknown activity type` warning
 - Fix expandable segments in the memory visualizer timeline
 
 ## FX
@@ -1894,8 +1930,10 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Sparse Frontend
 
-- Fix wrong results from CSR/CSC `torch.addmm` and from COO-to-CSR/BSR conversion of strided indices
-- Fix crashes in CUDA batched CSR `bmm`/`baddbmm`, `sspaddmm` with non-sparse inputs, and COO `mul` with zero-size dims
+- Fix silently wrong results from `torch.addmm` with sparse compressed tensors: on CUDA with a sparse CSR `input` and sparse CSR or CSC `mat1` and `mat2` when `beta != 0` and the sparsity pattern of `input` differs from that of `mat1 @ mat2`, and on CPU and CUDA with sparse CSC `input`, `mat1` and `mat2` when the result has a different nnz than `input`
+- Fix wrong values when converting a sparse COO tensor with non-contiguous indices, such as one built from a transposed `(nnz, 2)` coordinate list, to CSR or BSR
+- Fix `INTERNAL ASSERT FAILED` from `torch.bmm` and `torch.baddbmm` with batched sparse CSR inputs on CUDA, which now return the product, and from `torch.sspaddmm` with a non-sparse `self` or `out`, which now raises a clear error
+- Fix a crash (SIGFPE on x86) in sparse COO `mul` when a sparse dimension has size 0, or when the product of the sparse sizes is a multiple of 2^32, such as 65536 × 65536
 
 # Performance
 
@@ -1915,7 +1953,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Optimizer
 
-- Speed up foreach `Rprop` by computing gradient signs per parameter group
+- Speed up foreach `Rprop` by computing gradient signs with horizontally fused `torch._foreach_sign` vs per-tensor `sign`
 
 ## Autograd
 
@@ -1952,7 +1990,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Profiler
 
-- Reduce per-op and CUDA profiling overhead
+- Reduce profiler overhead per op, with `record_shapes=True`, and from CUDA runtime and driver API records
 
 ## FX
 
@@ -2006,7 +2044,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Foreach
 
-- Fuse CUDA `_foreach_add` and `_foreach_sub` for `float32` lists mixed with `float16` or `bfloat16` lists
+- Enable the foreach fast path on CUDA `_foreach_add` and `_foreach_sub` for `float32` lists mixed with `float16` or `bfloat16` lists
 
 ## C++ Frontend
 
@@ -2065,7 +2103,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Complex Frontend
 
-- Speed up assigning a scalar to `.real` or `.imag`
+- Speed up complex code compiled with `torch._functorch.config.enable_complex_wrapper`, such as complex rotary embeddings: Inductor now generates kernels for `view_as_complex`, `torch.complex` and `torch.polar` on real inputs instead of falling back to ATen for them (up to 2.7x faster on a RoPE benchmark)
 
 ## JIT
 
@@ -2073,7 +2111,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Sparse Frontend
 
-- Speed up CSR sparse-dense matmul on CPU
+- Speed up sparse CSR and CSC matrix products with dense matrices on CPU builds without MKL, such as Linux aarch64 and macOS
 
 # Security
 
@@ -2110,8 +2148,8 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Profiler
 
-- Remove the no-op `adjust_profiler_step` argument of `_ExperimentalConfig` (now a `TypeError`); older pickles no longer load
-- Deprecate `_ExtraFields_TorchOp.allow_tf32_cublas` (removal in 2.18); use `torch.backends.cuda.matmul.fp32_precision` instead
+- Remove the no-op `adjust_profiler_step` argument of `_ExperimentalConfig` (now a `TypeError`). Later arguments move up one position, so pass them by keyword. Pickles from 2.15 no longer load
+- Deprecate `_ExtraFields_TorchOp.allow_tf32_cublas` (removal in 2.18); it now reports the setting from the start of the session. Use `torch.backends.cuda.matmul.fp32_precision` instead
 
 ## Inductor
 
@@ -2135,7 +2173,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## C++ Frontend
 
-- Give `torch::headeronly` APIs hidden visibility so extensions built against another libtorch version still load
+- Give `torch::headeronly` APIs hidden visibility
 
 ## Build Frontend
 
