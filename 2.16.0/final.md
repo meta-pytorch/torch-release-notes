@@ -690,6 +690,27 @@ std::cout << std::boolalpha << L::has_denorm;  // 1
 std::cout << (L::has_denorm == std::denorm_present);  // true
 ```
 
+### Stable ABI kernels whose schema has `SymInt` must take and return `torch::stable::SymInt` once the extension targets 2.16 ([#205255](https://github.com/pytorch/pytorch/pull/205255))
+
+`SymInt` values now cross the stable ABI as symbolic integers instead of being materialized to `int64_t`. `TORCH_TARGET_VERSION` defaults to the PyTorch version you build against, so rebuilding unchanged source against 2.16 headers targets 2.16. The signature isn't checked: an `int64_t` kernel still builds, but misreads symbolic values (for example under `torch.compile`) and leaks them. Existing binaries, and builds that set `TORCH_TARGET_VERSION` below 2.16, keep the `int64_t` mapping. To migrate, keep the schema and registration, change the C++ types of `SymInt` arguments and returns to `torch::stable::SymInt`, and call `guard_int` where the kernel needs a concrete integer. `int` schema arguments still map to `int64_t`.
+
+Version 2.15:
+```cpp
+// m.def("my_size(SymInt size) -> SymInt")
+int64_t my_size(int64_t size) {
+  return existing_integer_impl(size);
+}
+```
+
+Version 2.16:
+```cpp
+torch::stable::SymInt my_size(torch::stable::SymInt size) {
+  return torch::stable::SymInt(
+      existing_integer_impl(size.guard_int(__FILE__, __LINE__)));
+}
+```
+<!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208512); written from the PR description and not compiled. -->
+
 ## Release Engineering
 
 ### Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
@@ -1405,8 +1426,13 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## C++ Frontend
 
 - Use the in-process fast symbolizer by default for C++ stack traces, restoring file and line info
+
 - Support MTIA in stable ABI `DeviceType` conversions
+
 - Add `C10_LIFETIMEBOUND` and `[[nodiscard]]` to `c10` containers and `weak_intrusive_ptr` to flag dangling references and dropped results
+
+- Add `torch::stable::call_dispatcher`, which calls an operator by name and passes the extension's `TORCH_TARGET_VERSION` to the dispatcher, so the stable ABI can adapt values to the version the extension targets; prefer it to calling `torch_call_dispatcher` directly
+  <!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208471); written from the PR description. -->
 
 ## Release Engineering
 
@@ -1585,6 +1611,8 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Retire Flight Recorder entries for coalesced P2P ops at batch completion
 
 - Fix token-switch MoE dispatch crashes and offsets, and the `nccl4py` entry point
+
+- Fix the `nccl` backend registering every new CUDA caching-allocator segment with each NCCL communicator on its device, which slowed allocation. As with the previous `nccl` implementation, default-pool segments are registered only with `TORCH_NCCL_USE_TENSOR_REGISTER_ALLOCATOR_HOOK=1`, and an invalid value now warns instead of terminating the process
 
 ## Distributed Checkpointing
 

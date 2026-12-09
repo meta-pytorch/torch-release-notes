@@ -102,6 +102,26 @@ for that change instead.
   std::cout << std::boolalpha << L::has_denorm;  // 1
   std::cout << (L::has_denorm == std::denorm_present);  // true
   ```
+- Stable ABI kernels whose schema has `SymInt` must take and return `torch::stable::SymInt` once the extension targets 2.16 ([#205255](https://github.com/pytorch/pytorch/pull/205255))
+
+  `SymInt` values now cross the stable ABI as symbolic integers instead of being materialized to `int64_t`. `TORCH_TARGET_VERSION` defaults to the PyTorch version you build against, so rebuilding unchanged source against 2.16 headers targets 2.16. The signature isn't checked: an `int64_t` kernel still builds, but misreads symbolic values (for example under `torch.compile`) and leaks them. Existing binaries, and builds that set `TORCH_TARGET_VERSION` below 2.16, keep the `int64_t` mapping. To migrate, keep the schema and registration, change the C++ types of `SymInt` arguments and returns to `torch::stable::SymInt`, and call `guard_int` where the kernel needs a concrete integer. `int` schema arguments still map to `int64_t`.
+
+  Version 2.15:
+  ```cpp
+  // m.def("my_size(SymInt size) -> SymInt")
+  int64_t my_size(int64_t size) {
+    return existing_integer_impl(size);
+  }
+  ```
+
+  Version 2.16:
+  ```cpp
+  torch::stable::SymInt my_size(torch::stable::SymInt size) {
+    return torch::stable::SymInt(
+        existing_integer_impl(size.guard_int(__FILE__, __LINE__)));
+  }
+  ```
+  <!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208512); written from the PR description and not compiled. -->
 ### deprecation
 ### new features
 - Add stable ABI conversions between C++ values and Python objects, such as layouts, strings and generators ([#205956](https://github.com/pytorch/pytorch/pull/205956), [#205955](https://github.com/pytorch/pytorch/pull/205955), [#205958](https://github.com/pytorch/pytorch/pull/205958), [#205952](https://github.com/pytorch/pytorch/pull/205952), [#205953](https://github.com/pytorch/pytorch/pull/205953), [#205954](https://github.com/pytorch/pytorch/pull/205954), [#205957](https://github.com/pytorch/pytorch/pull/205957))
@@ -114,6 +134,8 @@ for that change instead.
 - Use the in-process fast symbolizer by default for C++ stack traces, restoring file and line info ([#195800](https://github.com/pytorch/pytorch/pull/195800))
 - Support MTIA in stable ABI `DeviceType` conversions ([#205835](https://github.com/pytorch/pytorch/pull/205835))
 - Add `C10_LIFETIMEBOUND` and `[[nodiscard]]` to `c10` containers and `weak_intrusive_ptr` to flag dangling references and dropped results ([#201645](https://github.com/pytorch/pytorch/pull/201645), [#201646](https://github.com/pytorch/pytorch/pull/201646), [#201647](https://github.com/pytorch/pytorch/pull/201647), [#201648](https://github.com/pytorch/pytorch/pull/201648), [#190368](https://github.com/pytorch/pytorch/pull/190368))
+- Add `torch::stable::call_dispatcher`, which calls an operator by name and passes the extension's `TORCH_TARGET_VERSION` to the dispatcher, so the stable ABI can adapt values to the version the extension targets; prefer it to calling `torch_call_dispatcher` directly ([#205828](https://github.com/pytorch/pytorch/pull/205828))
+  <!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208471); written from the PR description. -->
 ### bug fixes
 - Fix `cpp_extension.load()` on `.cu` sources on Windows with CUDA 13 ([#188761](https://github.com/pytorch/pytorch/pull/188761))
 - Fix link errors for `at::meta::` functions of in-place ops such as `at::meta::relu_` ([#201651](https://github.com/pytorch/pytorch/pull/201651))
