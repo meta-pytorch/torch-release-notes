@@ -123,7 +123,7 @@ Present the removal candidates to the user before deleting.
 
 **Strict rules for every reviewer:**
 - Only touch bullet text under the published category sections. Never touch PR/issue links or numbers, section/module headings, the TOC, the Highlights block, or anything inside existing backticks or fenced code blocks.
-- Copy-editing only — do not reword/summarize substance (except when removing an internal tag requires a light reword). When unsure, leave as-is.
+- Copy-editing only — do not reword/summarize substance (except when removing an internal tag requires a light reword). When unsure, leave as-is. An entry whose text the PR author wrote for the release notes (see `gen-release-notes`, "Prefer the author's release-notes text") gets mechanical fixes only.
 - Goals 4–6 are judgment-heavy (removing/merging/reordering entries) — **flag those changes to the user** rather than doing them silently.
 
 > Note: most internal-looking commits already lived under `not user facing` in the worksheets and never reached `final.md`, so you generally won't see Diff IDs or `[Dependabot]`/`[CI]` bumps here. Only fix internal refs that actually appear in `final.md`.

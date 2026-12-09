@@ -122,7 +122,7 @@ For each new (non-revert) merged cherry-pick:
 
 4. **Classify category**: follow the exact logic in `.claude/skills/categorize-miscategorized/SKILL.md` Step 6. Use `topic:` labels and title keywords to determine `## bc breaking`, `## bug fixes`, `## improvements`, etc.
 
-5. **Format entries**: follow the exact formatting standards defined in `.claude/skills/gen-release-notes/SKILL.md` under "Category guidelines" (Step 3b):
+5. **Format entries**: follow the exact formatting standards defined in `.claude/skills/gen-release-notes/SKILL.md` under "Category guidelines" (Step 3b). If the trunk PR's description has release-notes-ready text, copy it as-is, as that skill's "Prefer the author's release-notes text" says; the release-branch PR usually repeats the trunk description.
    - **`bc breaking`, `deprecation`, `new features`**: fetch the PR body and diff, write full detailed entries (summary, impact, workaround, before/after code examples for bc breaking; before/after code for deprecation; clean description for new features).
    - **All other categories**: condensed one-liners are fine. Clean up noisy title prefixes using the same rules as `.claude/skills/categorize-miscategorized/SKILL.md` Step 7a.
 
