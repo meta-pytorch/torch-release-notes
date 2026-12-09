@@ -21,6 +21,10 @@ Claude skill `draft-release-notes`, and all review happens on one GitHub issue
 in this repo. Nobody needs to be messaged individually: every request,
 question and reminder goes on the issue, tagging the people concerned.
 
+The draft is publishable at all times. Human review is optional: every review
+request is a request, never a gate, and `--finalize` always produces a
+publishable release body from whatever is on `main`.
+
 **Before you start:** a checkout of this repo and of pytorch/pytorch, `gh`
 logged in, and Python with `requests` and `marko`.
 
@@ -45,7 +49,7 @@ logged in, and Python with `requests` and `marko`.
    points to the issue.
 
 **During the review window**
-5. Area owners fix their worksheet, resolve its `<!-- REVIEW: ... -->`
+5. Area owners who choose to review fix their worksheet, resolve its `<!-- REVIEW: ... -->`
    comments, move it from `todo/` to `done/`, and open a PR that mentions the
    issue. Review and merge with one approval. Owners who can't review say so
    on the issue, and anyone who knows the area can take it. Areas nobody
@@ -57,14 +61,16 @@ logged in, and Python with `requests` and `marko`.
    areas still in `todo/`.
 
 **Before release day**
-7. Replace the AI-generated Highlights with the release blog's highlights, or
-   approve them by deleting the AI-generated line.
+7. Optionally, replace the AI-generated Highlights with the release blog's
+   highlights. If nobody does, the proposal is published without its banner.
 8. Ask for the final review of Highlights, BC-breaking changes, deprecations
-   and new features in a comment on the issue, tagging the reviewer.
-9. Run `/draft-release-notes X.Y.0 --finalize`. It refreshes once more, fails
-   while any REVIEW comment or the AI-generated line remains, and regenerates
-   `final.md` as the release body: PR links as `#N`, under GitHub's 125,000
-   characters and 500 PR references.
+   and new features in a comment on the issue, tagging the reviewer. It is a
+   request; publishing doesn't wait for it.
+9. Run `/draft-release-notes X.Y.0 --finalize`. It refreshes once more and
+   regenerates `final.md` as the release body with `merge.py --publish`: PR
+   links as `#N`, no REVIEW comments or AI-generated banner, under GitHub's
+   125,000 characters and 500 PR references. It reports what ships without a
+   review, but never waits for one.
 
 **Release day**
 10. Paste `final.md` into a draft GitHub release, check the rendering, publish
@@ -78,7 +84,9 @@ GitHub renders only the first 500 PR references in a release as links. The
 `docs` and `not user facing` sections stay in the worksheets for reviewers but
 aren't published. `final.md` is regenerated with
 `python merge.py -d X.Y.0/todo -d X.Y.0/done -o X.Y.0/final.md` and checked
-with `python3 scripts/check_notes.py X.Y.0`.
+with `python3 scripts/check_notes.py X.Y.0`. For publishing, `--publish` writes
+the PR links as `#N` and drops REVIEW comments and the AI-generated Highlights
+banner.
 
 The single-step skills (`gen-commitlist`, `gen-release-notes`,
 `categorize-miscategorized`, `process-cherry-picks`, `gen-final-notes`) still

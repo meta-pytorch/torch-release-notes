@@ -26,4 +26,6 @@ regenerate `final.md` with merge.py.
 Each release is reviewed on one GitHub issue in this repo, `[<version>]
 Release notes review`, which tags area owners and the authors of audit items.
 Requests, questions and reminders go there, never in individual messages.
+Reviews are optional: the draft is publishable at all times, and nothing
+waits for a reviewer.
 

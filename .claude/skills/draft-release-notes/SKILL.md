@@ -28,7 +28,7 @@ and a regenerable `final.md`.
    that issue: the owner never messages anyone individually. One short
    announcement, posted everywhere the release notes are announced, points to
    the issue.
-3. Devs review their area's worksheet in `<version>/todo/`, fix it, resolve every
+3. Devs who choose to review their area's worksheet in `<version>/todo/` fix it, resolve every
    `<!-- REVIEW: ... -->` marker, move the file to `<version>/done/`, and open a
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
    owner"; `done/` means "owner reviewed". `final.md` is always generated from
@@ -36,14 +36,23 @@ and a regenerable `final.md`.
 4. The owner runs `--refresh` as PRs land (it also updates the issue's status
    table), then `--finalize` before release day.
 
+**The draft is publishable at all times, and human review is optional.** Every
+review request, whether to area owners, to the authors of audit items, or for
+the final review, is a request, never a gate. Nothing in this process waits
+for a reviewer: `--finalize` always produces a publishable release body from
+whatever is on `main`. So write every entry to be published as drafted. A
+`<!-- REVIEW: ... -->` comment only says what a reviewer could check, and the
+publish render drops it.
+
 The per-area worksheets are the source of truth. Never hand-edit `final.md`:
 put every fix in a worksheet (or `highlights.md`) and regenerate.
 
 There is one `final.md`, and it is the release body: the same entries, with
 the same capped PR links, as what gets published. During review merge.py
 writes the links as `[#N](url)`, because GitHub doesn't turn `#N` into a link
-in repository files. `--finalize` regenerates it with `--short-links`, which
-writes them as `#N`; that is the text pasted into the GitHub release.
+in repository files. `--finalize` regenerates it with `merge.py --publish`,
+which writes the links as `#N` and drops REVIEW comments and the AI-generated
+Highlights banner; that is the text pasted into the GitHub release.
 
 ## Ground rules
 
@@ -60,9 +69,14 @@ writes them as `#N`; that is the text pasted into the GitHub release.
   comments and posts for the owner to approve; never post them on your own. In
   that issue, refer to pytorch PRs as `pytorch/pytorch#N`: a bare `#N` links to
   this repository.
+- Never make the notes depend on a reviewer. Write each entry so it can be
+  published as drafted, mark what you could not verify with a REVIEW comment
+  instead of leaving the entry unfinished, and never make a step wait for a
+  review or an answer. (The owner's OK for GitHub writes, above, is about
+  posting, not about content.)
 - Mark AI-written prose that a human has not reviewed: the PR description says
   the draft is AI-generated, and `highlights.md` starts with the AI-generated
-  banner (Phase 6).
+  banner (Phase 6). The banner is for reviewers; `merge.py --publish` drops it.
 - Work on a named local branch (`relnotes-<version>`), never on `main`.
 - Entries describe what OSS users see. Keep internal names out (see
   `gen-release-notes` "Formatting standards").
@@ -161,9 +175,10 @@ subagent), about 8 at a time, each with this brief:
 > - When an entry groups several PRs, list all of them, most representative
 >   first (the published notes keep at most the first three, and only for
 >   bc breaking, deprecation and new features).
-> - Where you are not sure (placement, user impact, a claim you could not
->   verify, a BC example you could not run), keep your best draft and add an
->   HTML comment on the line after the entry:
+> - Every entry must be publishable as written, because nobody has to review
+>   it. Where you are not sure (placement, user impact, a claim you could not
+>   verify, a BC example you could not run), keep your best publishable draft
+>   and add an HTML comment on the line after the entry:
 >   `<!-- REVIEW: <one sentence on what the owner should check> -->`.
 > - Run BC-breaking and deprecation examples with `$OLD_PY` and `$NEW_PY`
 >   and correct the entry to match what ran.
@@ -239,8 +254,11 @@ Write `<version>/highlights.md`, which `merge.py` places under `# Highlights`.
 Start it with this banner, verbatim:
 
 ```markdown
-> **AI-generated proposal.** Drafted from this release's New Features entries; replace it with the release blog's highlights before publishing.
+> **AI-generated proposal.** Drafted from this release's New Features entries. Edit it or replace it with the release blog's highlights; if nobody does, it is published as is, without this line.
 ```
+
+Reviewing it is optional, like every review: `merge.py --publish` drops the
+banner and keeps the list.
 
 Then a Markdown bullet list of 8-12 one-line highlights, each led by a bold
 phrase, chosen from the drafted `### new features` and the largest
@@ -340,7 +358,7 @@ an entry a dev changed stays as they wrote it.
    gh issue edit "$N" --repo meta-pytorch/torch-release-notes --body-file "$SCRATCH/review-issue.md"
    ```
    In the last days before the deadline, also write a comment that tags the
-   owners of areas still in `todo/`
+   owners of areas still in `todo/`, as a request like every other
    (`review_issue.py ... --reminder --deadline "$DEADLINE"`) for
    `gh issue comment "$N" --body-file ...`.
 5. Report what changed and which areas are still in `todo/`. Ask before each
@@ -348,17 +366,22 @@ an entry a dev changed stays as they wrote it.
 
 ## Finalize (`--finalize`)
 
+Finalizing never waits for a person. Whatever is on `main` is published as it
+stands: worksheets still in `todo/` ship as drafted, open REVIEW comments are
+dropped, and an unreplaced Highlights proposal ships without its banner.
+
 1. Refresh first.
-2. The final review of Highlights, BC-breaking changes, deprecations and new
-   features (the runbook's release-manager review) is requested in an issue
-   comment that tags the reviewer. If that hasn't happened, write the comment
-   for the owner.
-3. Confirm `highlights.md` no longer carries the AI-generated banner (the owner
-   replaced or approved it); if it does, stop and ask.
-4. Generate the release body with short links and check it:
-   `python merge.py -d "$VERSION/todo" -d "$VERSION/done" -o "$VERSION/final.md" --short-links`
-   then `python3 scripts/check_notes.py "$VERSION" --final`, which also fails
-   while any REVIEW comment remains.
+2. If nobody has asked yet, write an issue comment for the owner that requests
+   the final review of Highlights, BC-breaking changes, deprecations and new
+   features (the runbook's release-manager review) and tags the reviewer. It is
+   a request; don't wait for it.
+3. Generate the release body and check it:
+   `python merge.py -d "$VERSION/todo" -d "$VERSION/done" -o "$VERSION/final.md" --publish`
+   then `python3 scripts/check_notes.py "$VERSION" --final`. A failure here is
+   mechanical (size, references, a malformed worksheet), never a missing
+   review; fix it in the worksheets.
+4. Report what was published without a review: the areas still in `todo/`,
+   the REVIEW comments dropped, and whether Highlights are the AI proposal.
 5. Tell the owner to paste `final.md` into a draft GitHub release, check the
    rendering, publish it at the button-press meeting, and close the review
    issue.

@@ -2,8 +2,9 @@
 # Release notes worksheet: <area>
 
 **This worksheet is an AI-generated draft.** An agent sorted every PR below
-and wrote the entries; it has not been reviewed by the area's owners yet. You
-know this area better than the draft does. Please:
+and wrote the entries; it has not been reviewed by the area's owners yet. It
+can be published as it is and ships as drafted if nobody reviews it, but you
+know this area better than the draft does. If you can:
 
 1. Check each entry is in the right section and says what users will see.
    Fix wording freely; rewrite anything that is wrong.
