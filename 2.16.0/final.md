@@ -17,7 +17,7 @@
 - **Deprecated TorchScript frontend APIs are removed:** `torch.jit.script`, `trace`, `load`, `save`, `freeze` and related APIs, and `torch.load` of TorchScript archives, now raise errors; migrate to `torch.export` and `torch.compile` ([#203621](https://github.com/pytorch/pytorch/pull/203621))
 - **`torch.compiler.precompile` captures whole programs:** `DynamoTracer` is the default, so a capture can span graph breaks, shape-dependent branches and multiple calls, and serving can run with no compilation at all ([#198138](https://github.com/pytorch/pytorch/pull/198138), [#198217](https://github.com/pytorch/pytorch/pull/198217), [#198953](https://github.com/pytorch/pytorch/pull/198953))
 - **Public functional collectives** in `torch.distributed.functional_collectives`, with autograd support and per-collective NCCL configuration; `torch.distributed.nn.functional` is deprecated ([#200479](https://github.com/pytorch/pytorch/pull/200479), [#194826](https://github.com/pytorch/pytorch/pull/194826), [#200480](https://github.com/pytorch/pytorch/pull/200480))
-- **Encrypted distributed traffic:** TCPStore rendezvous can use TLS with certificates or TLS 1.3 pre-shared keys, and NCCL traffic can be encrypted with a pre-shared key ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
+- **Encrypted distributed traffic:** TCPStore rendezvous can use TLS with certificates or TLS 1.3 pre-shared keys, and NCCL TCP sockets can be encrypted with a pre-shared key ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
 - **Process group backends written in Python** through the new public `dist.BackendBase`, and one-sided transports gain a Mooncake backend and multi-peer endpoints ([#200689](https://github.com/pytorch/pytorch/pull/200689), [#202780](https://github.com/pytorch/pytorch/pull/202780), [#202536](https://github.com/pytorch/pytorch/pull/202536))
 - **CUDA graphs for AOTInductor models**, checked at compile time and run through `run_with_lazy_cuda_graphs`, plus AOTInductor, CUDA graph tree and FlexAttention support for out-of-tree accelerators ([#202229](https://github.com/pytorch/pytorch/pull/202229), [#202231](https://github.com/pytorch/pytorch/pull/202231), [#204396](https://github.com/pytorch/pytorch/pull/204396), [#194598](https://github.com/pytorch/pytorch/pull/194598))
 - **Faster Apple Silicon** as attention, LSTM, FFT and normalization move to native Metal kernels ([#201745](https://github.com/pytorch/pytorch/pull/201745), [#201411](https://github.com/pytorch/pytorch/pull/201411))
@@ -46,23 +46,6 @@ _pickle.UnpicklingError: Cannot use ``weights_only=True`` with a checkpoint that
 >>> torch.save(torch.load("legacy.pt", weights_only=False), "legacy.pt")  # trusted files only
 ```
 <!-- REVIEW: cherry-picked after rc2; the 2.16 output is from the diff, not run. Verify on the next RC. -->
-
-### Selective activation checkpointing (SAC) under a `saved_tensors_hooks` context such as `save_on_cpu` now raises unless `torch.utils.checkpoint.checkpoint` gets `respect_saved_tensors_hooks` ([#200627](https://github.com/pytorch/pytorch/pull/200627))
-
-The 2.15 `FutureWarning` is now `RuntimeError: A saved_tensors_hooks context (e.g. save_on_cpu) is active around a selective activation checkpoint (SAC) region`. Pass `False` for the old behavior or `True` to apply the hooks to SAC-saved tensors.
-
-Version 2.15:
-```python
-with torch.autograd.graph.save_on_cpu():
-    checkpoint(f, x, use_reentrant=False, context_fn=sac_fn)  # FutureWarning
-```
-
-Version 2.16:
-```python
-with torch.autograd.graph.save_on_cpu():
-    checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
-               respect_saved_tensors_hooks=False)
-```
 
 ### Conversions from float64 to float16, bfloat16 and float8 now round once, correctly, instead of twice through float32 ([#204075](https://github.com/pytorch/pytorch/pull/204075))
 
@@ -200,6 +183,32 @@ StepLR(opt, step_size=2.0)
 StepLR(opt, step_size=2)
 ```
 
+## Autograd
+
+### Selective activation checkpointing (SAC) under a `saved_tensors_hooks` context such as `save_on_cpu` now raises unless `torch.utils.checkpoint.checkpoint` passes `respect_saved_tensors_hooks` explicitly ([#200627](https://github.com/pytorch/pytorch/pull/200627))
+
+When a `saved_tensors_hooks` context (e.g. `save_on_cpu`) is active around a selective activation checkpoint (SAC) region, in 2.15, those hooks only apply to the inputs of the AC region and do not apply to the tensors saved by SAC. In 2.16 you must either pass `False` if you'd like to preserve the old behavior or `True` to apply the hooks to SAC-saved tensors.
+
+Version 2.15:
+```python
+with torch.autograd.graph.save_on_cpu():
+    checkpoint(f, x, use_reentrant=False, context_fn=sac_fn)  # FutureWarning
+```
+
+Version 2.16 (to preserve existing behavior):
+```python
+with torch.autograd.graph.save_on_cpu():
+    checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
+               respect_saved_tensors_hooks=False)
+```
+
+Version 2.16 (if you want the ambient saved tensor hooks to be applied to the SAC-saved tensors):
+```python
+with torch.autograd.graph.save_on_cpu():
+    checkpoint(f, x, use_reentrant=False, context_fn=sac_fn,
+               respect_saved_tensors_hooks=True)
+```
+
 ## Distributed
 
 ### `torch.ops.symm_mem.fused_all_gather_scaled_matmul` and `fused_scaled_matmul_reduce_scatter` now take a scaling type and swizzle type after each scale, and drop `result_scales`/`result_scale` ([#205965](https://github.com/pytorch/pytorch/pull/205965), [#205967](https://github.com/pytorch/pytorch/pull/205967))
@@ -208,15 +217,14 @@ This lets them express block scaling such as MXFP8. Old-style calls fail with `E
 
 Version 2.15:
 ```python
-fused_all_gather_scaled_matmul(A, [B], A_scale, [B_scale], dim, group, result_scales=[None], ...)
+fused_all_gather_scaled_matmul(A, [B], A_scale, [B_scale], dim, group, biases, result_scales, out_dtypes, use_fast_accum)
 ```
 
 Version 2.16:
 ```python
 tw, ns = ScalingType.TensorWise.value, SwizzleType.NO_SWIZZLE.value
-fused_all_gather_scaled_matmul(A, [B], A_scale, tw, ns, [B_scale], tw, ns, dim, group, ...)
+fused_all_gather_scaled_matmul(A, [B], A_scale, tw, ns, [B_scale], tw, ns, dim, group, biases, out_dtypes, use_fast_accum)
 ```
-<!-- REVIEW: authors call these ops private, but 2.16 documents them as experimental; confirm bc breaking. Checked on CPU only. -->
 
 ## Distributed (c10d)
 
@@ -233,7 +241,6 @@ Version 2.16:
 ```python
 dist.init_process_group("nccl", device_id=torch.device("cuda", local_rank))
 ```
-<!-- REVIEW: not run on CUDA; the error text is from the 2.16 RC CPU build -->
 
 ### Remove the legacy `TCPStore` backend; `use_libuv=False` is ignored and deprecated ([#204261](https://github.com/pytorch/pytorch/pull/204261))
 
@@ -285,7 +292,6 @@ Version 2.16:
 >>> dist.group.WORLD.supports_completion_hooks
 AttributeError: 'torch._C._distributed_c10d.ProcessGroup' object has no attribute 'supports_completion_hooks'
 ```
-<!-- REVIEW: the nccl shutdown/reconfigure change was not run (needs GPUs) -->
 
 ### Replace `new_transport_rank` in the experimental `torch.distributed._transport` API with `Transport.connect_rank` ([#202670](https://github.com/pytorch/pytorch/pull/202670))
 
@@ -690,9 +696,9 @@ std::cout << std::boolalpha << L::has_denorm;  // 1
 std::cout << (L::has_denorm == std::denorm_present);  // true
 ```
 
-### Stable ABI kernels whose schema has `SymInt` must take and return `torch::stable::SymInt` once the extension targets 2.16 ([#205255](https://github.com/pytorch/pytorch/pull/205255))
+### Stable ABI kernels whose schema has `SymInt` must take and return `torch::stable::SymInt` (NOT `int64_t`!) once the extension targets 2.16+ ([#205255](https://github.com/pytorch/pytorch/pull/205255))
 
-`SymInt` values now cross the stable ABI as symbolic integers instead of being materialized to `int64_t`. `TORCH_TARGET_VERSION` defaults to the PyTorch version you build against, so rebuilding unchanged source against 2.16 headers targets 2.16. The signature isn't checked: an `int64_t` kernel still builds, but misreads symbolic values (for example under `torch.compile`) and leaks them. Existing binaries, and builds that set `TORCH_TARGET_VERSION` below 2.16, keep the `int64_t` mapping. To migrate, keep the schema and registration, change the C++ types of `SymInt` arguments and returns to `torch::stable::SymInt`, and call `guard_int` where the kernel needs a concrete integer. `int` schema arguments still map to `int64_t`.
+`SymInt` values now cross the stable ABI as symbolic integers instead of being materialized to `int64_t`, so for any op with `SymInt` in its schema when targeting 2.16+, you must treat the arg or return as a symbolic int, even if the value is concrete. Existing binaries that explicitly target a version below 2.16 will maintain the integer mapping on newer runtimes and will continue working without changing any code, but everyone else should migrate. Otherwise, an `int64_t` kernel will still build but can potentially misread symbolic values and leak them. To migrate, change the C++ types of `SymInt` arguments and returns to `torch::stable::SymInt`, and call `guard_int` where the kernel needs a concrete integer.
 
 Version 2.15:
 ```cpp
@@ -709,7 +715,6 @@ torch::stable::SymInt my_size(torch::stable::SymInt size) {
       existing_integer_impl(size.guard_int(__FILE__, __LINE__)));
 }
 ```
-<!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208512); written from the PR description and not compiled. -->
 
 ## Release Engineering
 
@@ -1158,7 +1163,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Autograd
 
-- Add `disallow_implicit_grad_accumulation=True` to `Tensor.backward`, `torch.autograd.backward` and `torch.autograd.grad` to raise, naming the tensor and node, where autograd would silently sum gradients ([#203413](https://github.com/pytorch/pytorch/pull/203413))
+- Add `disallow_implicit_grad_accumulation=True` to `Tensor.backward`, `torch.autograd.backward` and `torch.autograd.grad` to raise if the autograd engine would implicitly sum gradients due to a tensor being used multiple times during the forward ([#203413](https://github.com/pytorch/pytorch/pull/203413))
 
 ## Distributed
 
@@ -1167,9 +1172,9 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Distributed (c10d)
 
-- Add per-collective NCCL configuration: `nccl` and `nccl-lazy` collectives take a `config` argument (NCCL 2.31+ with nccl4py 0.5.0+, or RCCL 2.31+ on ROCm), also under functional collectives and `torch.compile` ([#194826](https://github.com/pytorch/pytorch/pull/194826), [#199224](https://github.com/pytorch/pytorch/pull/199224), [#202250](https://github.com/pytorch/pytorch/pull/202250))
+- Add per-collective NCCL configuration: `nccl` and `nccl-lazy` collectives take a `config` argument (NCCL 2.31+, e.g. with nccl4py 0.5.0+, or RCCL 2.31+ on ROCm), also under functional collectives and `torch.compile` ([#194826](https://github.com/pytorch/pytorch/pull/194826), [#199224](https://github.com/pytorch/pytorch/pull/199224), [#202250](https://github.com/pytorch/pytorch/pull/202250))
 - Add the public `torch.distributed.functional_collectives` module ([#200479](https://github.com/pytorch/pytorch/pull/200479))
-- Add opt-in TLS to `TCPStore`, with certificates or TLS 1.3 pre-shared keys, and NCCL socket encryption via `ProcessGroupNCCL.Options.encryption_psk` ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
+- Add opt-in TLS to `TCPStore`, with certificates or TLS 1.3 pre-shared keys, and NCCL TCP socket encryption (NCCL 2.32.3+) via `ProcessGroupNCCL.Options.encryption_psk` ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
 - Add a Mooncake backend, peer notifications, buffer slicing and multi-peer endpoints to the experimental `torch.distributed._transport` API ([#202780](https://github.com/pytorch/pytorch/pull/202780), [#202536](https://github.com/pytorch/pytorch/pull/202536), [#204136](https://github.com/pytorch/pytorch/pull/204136))
 - Support `NCCLSymmetricMemory` on ROCm (RCCL 2.30.4+) ([#192524](https://github.com/pytorch/pytorch/pull/192524))
 
@@ -1286,10 +1291,10 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Distributed (c10d)
 
-- Add autograd to functional `broadcast`, `reduce`, `gather` and `scatter`, and backward for `avg` and `product` reductions
+- Add functional `reduce`, `gather`, and `scatter` (with autograd) in `torch.distributed._functional_collectives`, autograd for functional `broadcast`, and backward for `avg` `reduce_scatter` and `product` `all_reduce`
 - Reuse NVSHMEM teams, take `group_name` in NCCL symmetric memory ops, and add Triton `reduce` on ROCm
 - Enable async tensor parallelism and UALink fabric-handle IPC on ROCm
-- Add `NCCLConfig.nvls_host_mode`, `register_mem_pool` on `nccl-lazy`, and NCCL kernel metadata in CUDA graph traces
+- Add `ProcessGroupNCCL.NCCLConfig.nvls_host_mode`, `register_mem_pool` on `nccl-lazy`, and NCCL kernel metadata in CUDA graph traces
 - Let Python `Work` subclasses override more methods and implement `get_future_result()` for Gloo and `fake`, and keep `Backend.Options` subclasses across `split_group`
 - Fire process group hooks for `split_group`, `new_window` and `reconfigure`, and record Gloo in Flight Recorder
 - Build the libuv `TCPStore` backend on Windows, where it is now the default
@@ -1315,9 +1320,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## TorchElastic
 
 - Make the elastic agent's exit-barrier timeout configurable (`--exit-barrier-timeout`)
-
-- Assign rendezvous ranks in natural host order (`node2` before `node10`)
-  <!-- REVIEW: changes rank assignment; consider bc breaking. -->
+- Assign rendezvous ranks in natural host order (`node2` before `node10`; zero-padded hostnames keep the same order)
 
 ## Linear Algebra Frontend
 
@@ -1426,13 +1429,9 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## C++ Frontend
 
 - Use the in-process fast symbolizer by default for C++ stack traces, restoring file and line info
-
 - Support MTIA in stable ABI `DeviceType` conversions
-
 - Add `C10_LIFETIMEBOUND` and `[[nodiscard]]` to `c10` containers and `weak_intrusive_ptr` to flag dangling references and dropped results
-
-- Add `torch::stable::call_dispatcher`, which calls an operator by name and passes the extension's `TORCH_TARGET_VERSION` to the dispatcher, so the stable ABI can adapt values to the version the extension targets; prefer it to calling `torch_call_dispatcher` directly
-  <!-- REVIEW: cherry-picked after this worksheet was reviewed (pytorch/pytorch#208471); written from the PR description. -->
+- Add `torch::stable::call_dispatcher`, which additionally tracks the extension's `TORCH_TARGET_VERSION`, prefer it to calling `torch_call_dispatcher` directly
 
 ## Release Engineering
 
@@ -1585,33 +1584,21 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Fix RNG op compile failures and skipped joint-graph pattern passes under `compile_on_one_rank`
 - Fix eager `DeviceMesh` subgroup rank order, and eager `init_device_mesh` on backends without split support such as XCCL
 - Fix intermittent `Cannot call numel() on tensor with symbolic sizes/strides` compiling DDP
-- Fix Mooncake transfers in `torch.distributed._transport` sometimes never completing
 
 ## Distributed (c10d)
 
 - Fix hangs and races in the `nccl` backend around timeouts, `shutdown()`, `shrink_group`, `barrier()`, `reconfigure()` and CUDA graphs
-
 - Fix `split_group` crashes and errors with `device_id` groups and Python `Backend` subclasses
-
 - Fix memory leaks, deadlocks and wrong results in symmetric memory, including on ROCm
-
 - Raise clear symmetric memory errors during CUDA graph capture, for a long `TMPDIR`, or with NCCL older than 2.28
-
 - Fix a `TCPStore` warning, `PrefixStore` barrier timeouts, and garbled log addresses
-
 - Fix `gather_single`, FP8 `broadcast` and `comm_name` in the `nccl` backend
-
 - Fix a Gloo deadlock under `torch.compile`
-
 - Fix `FakeProcessGroup` collectives breaking backward
-
-- Fix NIXL transport hangs; remove the `enable_prog_thread` argument
-  <!-- REVIEW: owner may want #205197 under bc breaking -->
-
+- Fix NIXL transport hangs; always enable the progress thread and remove the broken `enable_prog_thread` argument
+- Fix Mooncake transfers in `torch.distributed._transport` sometimes never completing
 - Retire Flight Recorder entries for coalesced P2P ops at batch completion
-
 - Fix token-switch MoE dispatch crashes and offsets, and the `nccl4py` entry point
-
 - Fix the `nccl` backend registering every new CUDA caching-allocator segment with each NCCL communicator on its device, which slowed allocation. As with the previous `nccl` implementation, default-pool segments are registered only with `TORCH_NCCL_USE_TENSOR_REGISTER_ALLOCATOR_HOOK=1`, and an invalid value now warns instead of terminating the process
 
 ## Distributed Checkpointing
@@ -1986,9 +1973,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Autograd
 
 - Speed up `mean` backward and cut its memory use; its gradient is now an expanded view, as with `sum`
-
 - Reduce the overhead of autograd thread-local state
-  <!-- REVIEW: also stops `torch.inference_mode` from clearing the active checkpoint `GraphExecGroup`; note it? -->
 
 ## Distributed
 
@@ -2166,9 +2151,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Distributed (c10d)
 
 - Build NCCL EP for token-switch dispatch from `nccl-extensions` instead of nccl4py
-
-- Reimplement the `fake` backend in Python; collectives return `Work`, not `FakeWork`
-  <!-- REVIEW: moved from bc breaking; test-only backend -->
+- Reimplement the `fake` backend in Python (removing C++ `c10d::FakeProcessGroup`); `init_process_group("fake")` works without importing the testing module, and collectives return `Work` instead of `FakeWork`
 
 ## Distributed FSDP2
 
@@ -2227,7 +2210,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Remove the `TH_BINARY_BUILD` environment variable from wheel builds
 - Make downstream Linux wheel builds customizable via `repair_wheel.py` hooks and explicit `USE_MKLDNN`/`BLAS` settings, and keep their Triton dependency
 - Move the Kineto sources from `third_party/kineto` into `torch/csrc/profiler/kineto`
-- Support GitHub-native PR stacks in `@pytorchbot merge`, `revert` and `rebase`, and keep PR stacks under 10 PRs
 
 ## CUDA
 
