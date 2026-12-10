@@ -34,8 +34,9 @@ and a regenerable `final.md`.
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
    owner"; `done/` means "owner reviewed". `final.md` is always generated from
    both, so the notes are complete even for areas nobody reviews.
-4. The owner runs `--refresh` as PRs land (it also updates the issue's status
-   table), then `--finalize` before release day.
+4. The owner runs `--refresh` as PRs land, then `--finalize` before release
+   day. The issue's table is a snapshot from when it opened; nobody keeps it up
+   to date.
 
 **The draft is publishable at all times, and human review is optional.** Every
 review request, whether to area owners, to the authors of audit items, or for
@@ -326,8 +327,9 @@ python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
     --deadline "$DEADLINE" --audit-items "$SCRATCH/audit-items.md" > "$SCRATCH/review-issue.md"
 ```
 
-It lists every area with published entries: its worksheet, status, REVIEW
-comments and BC entries, and up to three suggested owners, tagged. Owners are
+It lists every area with published entries: its worksheet, REVIEW comments and
+BC entries, and up to three suggested owners, tagged. The table is a snapshot
+for reviewers; nobody updates it after the issue opens. Owners are
 the people tied to the most of the area's published PRs, as owner of a PR's
 label in pytorch/pytorch's OWNERSHIP.yaml, as an approver, or as a CODEOWNERS
 owner of its files (`scripts/suggest_owners.py`). Then come the audit items. The
@@ -370,20 +372,16 @@ an entry a dev changed stays as they wrote it.
 2. Re-run Phase 3 for anything devs added to `miscategorized.md`.
 3. Re-run Phase 5. A new audit item goes on the issue as a comment that tags
    the PR's author. Then re-run Phase 7 steps 2-3.
-4. Update the issue's Areas table, keeping the rest of the body (checked audit
-   items, edits) as it is:
+4. Optionally, in the last days before the deadline, write a comment that tags
+   the owners of areas still in `todo/`, as a request like every other. Don't
+   edit the issue's body: its table is a snapshot, not a status tracker.
    ```bash
    N=$(gh issue list --repo meta-pytorch/torch-release-notes --state all --label release-notes-review \
        --search "[$VERSION] Release notes review in:title" --json number -q '.[0].number')
-   gh issue view "$N" --repo meta-pytorch/torch-release-notes --json body -q .body > "$SCRATCH/live.md"
    python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
-       --update "$SCRATCH/live.md" > "$SCRATCH/review-issue.md"
-   gh issue edit "$N" --repo meta-pytorch/torch-release-notes --body-file "$SCRATCH/review-issue.md"
+       --reminder --deadline "$DEADLINE" > "$SCRATCH/reminder.md"
+   gh issue comment "$N" --repo meta-pytorch/torch-release-notes --body-file "$SCRATCH/reminder.md"
    ```
-   In the last days before the deadline, also write a comment that tags the
-   owners of areas still in `todo/`, as a request like every other
-   (`review_issue.py ... --reminder --deadline "$DEADLINE"`) for
-   `gh issue comment "$N" --body-file ...`.
 5. Report what changed and which areas are still in `todo/`. Ask before each
    GitHub write.
 
@@ -417,7 +415,7 @@ dropped, and an unreplaced Highlights proposal ships without its banner.
 | `scripts/worksheet_parts.py` | split big worksheets for parallel drafting and merge them back |
 | `scripts/audit_release.py` | public API allowlist and BC-linter audit, naming each PR's author (scratch report) |
 | `scripts/suggest_owners.py` | owner suggestions per area from label owners, approvers and CODEOWNERS |
-| `scripts/review_issue.py` | review issue body, Areas table refresh, and reminder comment |
+| `scripts/review_issue.py` | review issue body and reminder comment |
 | `scripts/check_notes.py` | reconciliation and publishability checks |
 | `scripts/check_release_branch_coverage.py` | release-branch coverage audit |
 | `merge.py` | worksheets (+ `highlights.md`) -> `final.md` |

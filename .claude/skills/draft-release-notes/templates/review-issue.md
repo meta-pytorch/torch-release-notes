@@ -11,6 +11,8 @@ Ask questions here. If you can't review your area, say so here so someone else c
 
 ## Areas
 
+The counts aren't kept up to date. A worksheet moves from `todo/` to [`<version>/done/`](<tree>/done) once its area is reviewed, so its link may point to the old location.
+
 <areas>
 
 ## Audit items

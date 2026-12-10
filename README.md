@@ -57,13 +57,13 @@ logged in, and Python with `requests` and `marko`.
    on the issue, and anyone who knows the area can take it. Areas nobody
    reviews ship as drafted.
 6. Every few days, run `/draft-release-notes X.Y.0 --refresh`. It adds new
-   cherry-picks, moves PRs listed in `miscategorized.md`, reruns the audits and
-   checks, regenerates `final.md`, and updates the issue's status table. Near
-   the deadline it also writes a reminder comment that tags the owners of
-   areas still in `todo/`. If generating `final.md` fails because the notes
-   are over GitHub's size limit, work with your agent to shorten the
-   worksheets of the largest areas it lists; that's your job, not the
-   reviewers'.
+   cherry-picks, moves PRs listed in `miscategorized.md`, reruns the audits
+   and checks, and regenerates `final.md`. Near the deadline it can also write
+   a reminder comment that tags the owners of areas still in `todo/`. The
+   issue's table is a snapshot from when it opened; don't update it. If
+   generating `final.md` fails because the notes are over GitHub's size limit,
+   work with your agent to shorten the worksheets of the largest areas it
+   lists; that's your job, not the reviewers'.
 
 **Before release day**
 
