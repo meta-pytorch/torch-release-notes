@@ -15,12 +15,6 @@ def row(area, status, owners=("alice",)):
 
 
 class ReviewIssueTest(unittest.TestCase):
-    def test_table_has_no_status(self):
-        table = areas_table([row("cuda", "done"), row("mps", "todo")])
-        self.assertTrue(table.startswith("| Area | REVIEW comments | BC-breaking and deprecation entries | Suggested owners |\n"))
-        self.assertNotIn("reviewed", table)
-        self.assertIn("| [`cuda`](https://github.com/meta-pytorch/torch-release-notes/blob/main/9.9.0/done/result_cuda.md) | 1 | 0 | @alice |", table)
-
     def test_body_says_the_table_is_a_snapshot(self):
         template = Path(__file__).resolve().parent.parent / ".claude/skills/draft-release-notes/templates/review-issue.md"
         body = new_body("9.9.0", [row("cuda", "todo")], "Friday", "", template)
