@@ -91,12 +91,20 @@ Now process the remaining PRs (the ones staying in this worksheet) **in batches 
 
 **Edit the worksheet after every batch** — do NOT accumulate all categorizations in memory and write once at the end. Incremental edits are faster, reduce risk of errors, and make progress visible.
 
+**Who the notes are for.** Release notes are for people who use PyTorch,
+including those who build it from source, package it, or extend it (C++
+extensions, custom operators, out-of-tree backends). PyTorch's own
+contribution workflow is not user facing: CI and test infrastructure, bots such
+as `@pytorchbot`, the PR and code-review process, and `CONTRIBUTING.md`. For
+those changes the author's `topic: not user facing` label is right, so leave
+them in `### not user facing`.
+
 **Important — do not skip `### not user facing`.** Pre-sorting (and the GitHub `topic: not user facing` label) reflects the *author's* judgment, which is sometimes wrong. Give every entry in `### not user facing` the **same body-level review** as the other sections — do not let the section title or the `topic: not user facing` label cause you to skim past it. For each entry, fetch the PR body (`gh pr view <NUM> --repo pytorch/pytorch --json title,body,labels`) when its user impact is not obvious from the title, and **promote it to the correct category** if any of these are true:
 - It fixes a bug/crash/hang/assert a user could hit, or links a closed issue (`Fixes #NNNNN` / `Closes #NNNNN`) → `### bug fixes`.
 - It delivers a measurable performance improvement (e.g. the body shows benchmark/MFU/latency gains) → `### performance`.
-- It adds or changes a user-visible capability, API, or behavior → `### new features` / `### improvements`.
+- It adds or changes a capability, API, or behavior that PyTorch's users (above) can see → `### new features` / `### improvements`.
 
-Only genuinely internal changes stay in `### not user facing`: test-only changes, CI/lint/formatting, internal refactors with no behavior change, typo fixes in comments, and changes whose `release notes:` label points at a *different* area (those go to `miscategorized.md`). When unsure whether something is user-facing, read the body rather than trusting the label.
+Only genuinely internal changes stay in `### not user facing`: test-only changes, CI/lint/formatting, contribution-workflow changes (bots, the PR process), internal refactors with no behavior change, typo fixes in comments, and changes whose `release notes:` label points at a *different* area (those go to `miscategorized.md`). When unsure whether something is user-facing, read the body rather than trusting the label.
 
 **Review `result_skip.md` the same way.** `commitlist.py` puts a PR there without anyone reading it: it has no `release notes:` label and is a revert, a codemod, or labeled `topic: not user facing`. Give each PR the same body-level review and move user-facing ones to the worksheet for their area via `miscategorized.md`. Unlabeled BC-breaking changes turn up here (in 2.15 this pass found 118 user-facing PRs, 3 of them BC-breaking).
 
@@ -205,8 +213,8 @@ All category headings must be present even if empty.
 - **bug fixes**: Can be condensed.
 - **performance**: Can be condensed.
 - **docs**: Documentation-only changes. Like `not user facing`, this section is kept in the worksheet for reviewers but dropped from the published release notes. If a docs change tells users something they must act on (a behavior to avoid, a migration path, a known limitation of a new or deprecated API), add it to the entry for that change, or write an entry in the section where it belongs.
-- **devs**: Changes that affect people who build PyTorch from source, develop in it, or extend it, can be condensed.
-- **not user facing**: List items here so reviewers can verify, but these will be dropped from the final merged release notes. Usually this includes refactors with no behavior change, dead-code or duplicate-code removal with no user-visible effect, test/CI/lint-only changes, and changes confined to private APIs. An API is public if it is documented on the live docs site (docs.pytorch.org) or reachable without underscores (a config path, an env var, or `torch.compile(options=...)`); underscore APIs that past release notes already list (e.g. `torch._scaled_mm`, `torch._int_mm`) also count as public. Changes to other private APIs go here, or in `### devs` if they matter to people extending PyTorch.
+- **devs**: Changes that affect people who build PyTorch from source, package it, or extend it (C++ extensions, custom operators, out-of-tree backends); can be condensed. Changes to how PyTorch itself is developed (CI, bots, the PR process) are not user facing.
+- **not user facing**: List items here so reviewers can verify, but these will be dropped from the final merged release notes. Usually this includes refactors with no behavior change, dead-code or duplicate-code removal with no user-visible effect, test/CI/lint-only changes, changes to PyTorch's contribution workflow (bots, the PR and review process, `CONTRIBUTING.md`), and changes confined to private APIs. An API is public if it is documented on the live docs site (docs.pytorch.org) or reachable without underscores (a config path, an env var, or `torch.compile(options=...)`); underscore APIs that past release notes already list (e.g. `torch._scaled_mm`, `torch._int_mm`) also count as public. Changes to other private APIs go here, or in `### devs` if they matter to people extending PyTorch.
 - **security**: Security-related fixes.
 
 Format each entry as:
@@ -315,19 +323,19 @@ Example entries (from 2.10.0):
 - Upgrade XPU build infrastructure to GCC 13 and Ubuntu 24.04 ([#162474](...), ...)
 ```
 
-**New features** — Genuinely new capabilities (not upgrades of existing ones):
-- New CI testing infrastructure (e.g., Pallas CI)
+**New features** — Genuinely new capabilities for people who install or build PyTorch (not upgrades of existing ones):
 - New build formats (e.g., PEP 517 source distribution)
-- New automated processes (e.g., auto-revert)
 
-**Performance** — Benchmark infrastructure additions:
-- New operator microbenchmarks added to CI
-- New benchmark suites (e.g., HuggingFace LLM benchmarks)
+**Performance** — Build changes that make the shipped binaries faster:
+- Building with a faster library (e.g., macOS wheels built with oneDNN on Accelerate)
 
 **Devs** — Build system changes affecting source builders:
 - Build tool migrations (e.g., setup.py to pip install)
 
-**Not user facing** — The bulk of releng PRs are internal:
+**Not user facing** — The bulk of releng PRs are internal, including everything about how PyTorch itself is developed and tested:
+- New CI testing infrastructure (e.g., Pallas CI) and automated CI processes (e.g., auto-revert)
+- Benchmark infrastructure (e.g., new operator microbenchmarks or benchmark suites in CI)
+- Merge bot and PR-process changes (e.g., new `@pytorchbot` commands, PR stack rules)
 - Hash pin updates (vllm, audio, vision, xla, triton)
 - CI runner changes (c7i migrations, runner type swaps)
 - CI workflow refactors
