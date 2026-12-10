@@ -1,6 +1,6 @@
 ---
 name: draft-release-notes
-description: Produce the complete first draft of the release notes for a PyTorch minor release (X.Y.0) in one run - commit list, every area worksheet drafted, cherry-picks, API and BC audits, a proposed Highlights section, final.md, and a review issue that tags each area's suggested owners - so devs only have to review and fix it through PRs, and nobody has to be messaged individually. Also refreshes a draft and its review issue after dev PRs and new cherry-picks, and prepares the publish-ready GitHub release body. Use when the release-notes owner says "draft the 2.16 release notes", "/draft-release-notes 2.16.0", "refresh the release notes draft", or "finalize the release notes".
+description: Produce the complete first draft of the release notes for a PyTorch minor release (X.Y.0) in one run - commit list, every area worksheet drafted, cherry-picks, API and BC audits, a proposed Highlights section, final.md, and a review issue that tags each area's suggested owners - so devs only have to review and fix it through PRs, and nobody has to be messaged individually. Also refreshes a draft with new cherry-picks and owners' changes when the owner wants (optional, since finalizing refreshes first), and prepares the publish-ready GitHub release body. Use when the release-notes owner says "draft the 2.16 release notes", "/draft-release-notes 2.16.0", "refresh the release notes draft", or "finalize the release notes".
 ---
 
 # Draft PyTorch Release Notes
@@ -15,7 +15,7 @@ and a regenerable `final.md`.
 ```
 
 - no flag: build the draft from scratch (phases 0-9)
-- `--refresh`: fold in merged dev PRs and new cherry-picks, re-run the checks (see "Refresh")
+- `--refresh` (optional): add new cherry-picks, route PRs owners moved to `miscategorized.md`, regenerate `final.md` and re-run the checks (see "Refresh")
 - `--finalize`: produce the publish-ready release body (see "Finalize")
 
 ## How the process works
@@ -34,9 +34,11 @@ and a regenerable `final.md`.
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
    owner"; `done/` means "owner reviewed". `final.md` is always generated from
    both, so the notes are complete even for areas nobody reviews.
-4. The owner runs `--refresh` as PRs land, then `--finalize` before release
-   day. The issue's table is a snapshot from when it opened; nobody keeps it up
-   to date.
+4. The owner runs `--finalize` before release day; it refreshes first. During
+   the review window the owner may also run `--refresh`, for example once or
+   twice, to keep `final.md` on `main` current and catch size problems early,
+   but nothing needs a refresh after each PR. The issue's table is a snapshot
+   from when it opened; nobody keeps it up to date.
 
 **The draft is publishable at all times, and human review is optional.** Every
 review request, whether to area owners, to the authors of audit items, or for
@@ -365,7 +367,10 @@ announcement. Then, each step only with the owner's OK:
 
 ## Refresh (`--refresh`)
 
-Run after dev PRs merge or new cherry-picks land. Never overwrite human edits:
+Optional. Run it when the owner wants `final.md` on `main` current, newly
+merged cherry-picks added, or an early check against GitHub's limits, for
+example once or twice during the review window. Skipping it never blocks
+publishing, because `--finalize` refreshes first. Never overwrite human edits:
 an entry a dev changed stays as they wrote it.
 
 1. `git pull`; re-run Phase 4 for cherry-picks not yet in `cherrypicks.md`.
