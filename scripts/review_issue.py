@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Write the body of a release's review issue, or a reminder comment for it.
+"""Write the body of a release's review issue.
 
 The review issue in meta-pytorch/torch-release-notes is where a release's
 notes are reviewed. It lists every area that has published entries, with its
 worksheet, open REVIEW comments, BC-breaking and deprecation entries and
 suggested owners (tagged), plus the audit items. The table is a snapshot from
-when the issue opens; nobody keeps it up to date. Every request, question and
-reminder goes on the issue, so nobody has to be messaged individually.
+when the issue opens; nobody keeps it up to date. Every request and question
+goes on the issue, so nobody has to be messaged individually.
 
 Usage:
     # body for a new issue, which is opened with the release-notes-review label
@@ -14,10 +14,6 @@ Usage:
         --deadline "Friday, December 11" --audit-items audit-items.md > body.md
     gh issue create --repo meta-pytorch/torch-release-notes --label release-notes-review \\
         --title "[2.16.0] Release notes review" --body-file body.md
-
-    # a comment that tags the owners of areas still in todo/
-    python3 scripts/review_issue.py 2.16.0 --pytorch-repo ../pytorch \\
-        --reminder --deadline "Friday, December 11" > comment.md
 
 The audit-items file holds Markdown checklist lines written after the audits,
 for example:
@@ -105,19 +101,6 @@ def new_body(version: str, rows: list[dict], deadline: str, audit_items: str, te
     return text
 
 
-def reminder(rows: list[dict], deadline: str) -> str:
-    pending = [a for a in rows if a["status"] == "todo"]
-    if not pending:
-        return "Every area has been reviewed. Thank you!\n"
-    lines = [f"Reminder: the review closes on **{deadline}**. These areas are still in `todo/` "
-             "and will ship as drafted unless someone reviews them:", ""]
-    for a in pending:
-        owners = " ".join(f"@{h}" for h in a["owners"]) or "no suggested owner"
-        lines.append(f"- [`{a['area']}`]({link(a['path'])}): {owners}")
-    lines += ["", "If you can't review yours, say so here so someone else can take it."]
-    return "\n".join(lines) + "\n"
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("version", help="release version directory in this repo, e.g. 2.16.0")
@@ -126,16 +109,12 @@ def main() -> int:
     parser.add_argument("--audit-items", type=Path, help="Markdown checklist of audit items for the new issue")
     parser.add_argument("--cache", type=Path, help="commitlist.py's PR cache with labels (see suggest_owners.py)")
     parser.add_argument("--template", type=Path, default=TEMPLATE)
-    parser.add_argument("--reminder", action="store_true", help="write a comment tagging owners of unreviewed areas")
     args = parser.parse_args()
 
     version_dir = Path(args.version)
     rows = areas(version_dir, args.pytorch_repo, args.cache)
-    if args.reminder:
-        print(reminder(rows, args.deadline), end="")
-    else:
-        items = args.audit_items.read_text() if args.audit_items else ""
-        print(new_body(version_dir.name, rows, args.deadline, items, args.template), end="")
+    items = args.audit_items.read_text() if args.audit_items else ""
+    print(new_body(version_dir.name, rows, args.deadline, items, args.template), end="")
     return 0
 
 

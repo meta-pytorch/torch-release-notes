@@ -18,8 +18,8 @@ The file structure is as follows:
 
 Starting with 2.16, the release-notes owner drafts the whole release with the
 Claude skill `draft-release-notes`, and all review happens on one GitHub issue
-in this repo. Nobody needs to be messaged individually: every request,
-question and reminder goes on the issue, tagging the people concerned.
+in this repo. Nobody needs to be messaged or reminded individually: every
+request and question goes on the issue, tagging the people concerned.
 
 The draft is publishable at all times. Human review is optional: every review
 request is a request, never a gate, and `--finalize` always produces a
@@ -61,12 +61,11 @@ logged in, and Python with `requests` and `marko`.
    `miscategorized.md`, reruns the audits and checks, and regenerates
    `final.md`, so the notes on `main` stay current and a size problem shows up
    early. Skipping it never blocks publishing, because `--finalize` refreshes
-   first. Near the deadline it can also write a reminder comment that tags the
-   owners of areas still in `todo/`. The
-   issue's table is a snapshot from when it opened; don't update it. If
-   generating `final.md` fails because the notes are over GitHub's size limit,
-   work with your agent to shorten the worksheets of the largest areas it
-   lists; that's your job, not the reviewers'.
+   first. The issue's table is a snapshot from when it opened; don't update
+   it, and don't send reminders. If generating `final.md` fails because the
+   notes are over GitHub's size limit, work with your agent to shorten the
+   worksheets of the largest areas it lists; that's your job, not the
+   reviewers'.
 
 **Before release day**
 

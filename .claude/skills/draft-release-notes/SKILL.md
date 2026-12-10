@@ -23,12 +23,11 @@ and a regenerable `final.md`.
 1. The release-notes owner runs this skill. It drafts `<version>/` in one PR,
    which the owner reviews and merges.
 2. The owner opens the review issue this skill writes, labeled
-   `release-notes-review`. It lists every area's
-   worksheet, tags its suggested owners, and lists the audit items, tagging the
-   PR authors who need to act. Every request, question and reminder goes on
-   that issue: the owner never messages anyone individually. One short
-   announcement, posted everywhere the release notes are announced, points to
-   the issue.
+   `release-notes-review`. It lists every area's worksheet, tags its suggested
+   owners, and lists the audit items, tagging the PR authors who need to act.
+   Every request and question goes on that issue: the owner never messages
+   anyone individually, and sends no reminders. One short announcement, posted
+   everywhere the release notes are announced, points to the issue.
 3. Devs who choose to review their area's worksheet in `<version>/todo/` fix it, resolve every
    `<!-- REVIEW: ... -->` marker, move the file to `<version>/done/`, and open a
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
@@ -67,9 +66,10 @@ Highlights banner; that is the text pasted into the GitHub release.
 - Public GitHub writes need the user's explicit OK for that exact action:
   pushing a branch, opening or editing a PR or issue, commenting. Open PRs as
   drafts.
-- Nobody is messaged individually, by the owner or by you. Every request,
-  question and reminder goes on the release's review issue, tagging the people
-  concerned: area owners, PR authors, the final reviewer. Write issue bodies,
+- Nobody is messaged individually, by the owner or by you. Every request and
+  question goes on the release's review issue, tagging the people concerned:
+  area owners, PR authors, the final reviewer. Nobody sends reminders: the
+  issue asks once, and reviews are optional. Write issue bodies,
   comments and posts for the owner to approve; never post them on your own. In
   that issue, refer to pytorch PRs as `pytorch/pytorch#N`: a bare `#N` links to
   this repository.
@@ -377,18 +377,9 @@ an entry a dev changed stays as they wrote it.
 2. Re-run Phase 3 for anything devs added to `miscategorized.md`.
 3. Re-run Phase 5. A new audit item goes on the issue as a comment that tags
    the PR's author. Then re-run Phase 7 steps 2-3.
-4. Optionally, in the last days before the deadline, write a comment that tags
-   the owners of areas still in `todo/`, as a request like every other. Don't
-   edit the issue's body: its table is a snapshot, not a status tracker.
-   ```bash
-   N=$(gh issue list --repo meta-pytorch/torch-release-notes --state all --label release-notes-review \
-       --search "[$VERSION] Release notes review in:title" --json number -q '.[0].number')
-   python3 scripts/review_issue.py "$VERSION" --pytorch-repo "$PYTORCH" \
-       --reminder --deadline "$DEADLINE" > "$SCRATCH/reminder.md"
-   gh issue comment "$N" --repo meta-pytorch/torch-release-notes --body-file "$SCRATCH/reminder.md"
-   ```
-5. Report what changed and which areas are still in `todo/`. Ask before each
-   GitHub write.
+4. Report what changed and which areas are still in `todo/`. Ask before each
+   GitHub write. Don't edit the issue's body (its table is a snapshot, not a
+   status tracker), and don't post reminders.
 
 ## Finalize (`--finalize`)
 
@@ -420,7 +411,7 @@ dropped, and an unreplaced Highlights proposal ships without its banner.
 | `scripts/worksheet_parts.py` | split big worksheets for parallel drafting and merge them back |
 | `scripts/audit_release.py` | public API allowlist and BC-linter audit, naming each PR's author (scratch report) |
 | `scripts/suggest_owners.py` | owner suggestions per area from label owners, approvers and CODEOWNERS |
-| `scripts/review_issue.py` | review issue body and reminder comment |
+| `scripts/review_issue.py` | review issue body |
 | `scripts/check_notes.py` | reconciliation and publishability checks |
 | `scripts/check_release_branch_coverage.py` | release-branch coverage audit |
 | `merge.py` | worksheets (+ `highlights.md`) -> `final.md` |
