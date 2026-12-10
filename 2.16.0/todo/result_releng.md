@@ -82,8 +82,8 @@ for that change instead.
 - Remove the `TH_BINARY_BUILD` environment variable from wheel builds ([#204482](https://github.com/pytorch/pytorch/pull/204482))
 - Make downstream Linux wheel builds customizable via `repair_wheel.py` hooks and explicit `USE_MKLDNN`/`BLAS` settings, and keep their Triton dependency ([#201033](https://github.com/pytorch/pytorch/pull/201033), [#201021](https://github.com/pytorch/pytorch/pull/201021), [#201025](https://github.com/pytorch/pytorch/pull/201025))
 - Move the Kineto sources from `third_party/kineto` into `torch/csrc/profiler/kineto` ([#201220](https://github.com/pytorch/pytorch/pull/201220))
-- Support GitHub-native PR stacks in `@pytorchbot merge`, `revert` and `rebase`, and keep PR stacks under 10 PRs ([#199713](https://github.com/pytorch/pytorch/pull/199713), [#199714](https://github.com/pytorch/pytorch/pull/199714), [#199715](https://github.com/pytorch/pytorch/pull/199715), [#199716](https://github.com/pytorch/pytorch/pull/199716), [#199717](https://github.com/pytorch/pytorch/pull/199717), [#202800](https://github.com/pytorch/pytorch/pull/202800))
 ### not user facing
+- Support GitHub-native PR stacks in `@pytorchbot merge`, `revert` and `rebase`, and keep PR stacks under 10 PRs ([#199713](https://github.com/pytorch/pytorch/pull/199713), [#199714](https://github.com/pytorch/pytorch/pull/199714), [#199715](https://github.com/pytorch/pytorch/pull/199715), [#199716](https://github.com/pytorch/pytorch/pull/199716), [#199717](https://github.com/pytorch/pytorch/pull/199717), [#202800](https://github.com/pytorch/pytorch/pull/202800))
 - Bump pip from 26.1.2 to 26.2 in the CI Docker images ([#195637](https://github.com/pytorch/pytorch/pull/195637))
 - Bump aiohttp from 3.14.3 to 3.14.4 in the CI Docker images ([#201463](https://github.com/pytorch/pytorch/pull/201463))
 - Bump transformers from 5.13.0 to 5.14.1 in the CI commit pins ([#190194](https://github.com/pytorch/pytorch/pull/190194))
