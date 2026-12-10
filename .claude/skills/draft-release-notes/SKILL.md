@@ -26,8 +26,8 @@ and a regenerable `final.md`.
    `release-notes-review`. It lists every area's worksheet, tags its suggested
    owners, and lists the audit items, tagging the PR authors who need to act.
    Every request and question goes on that issue: the owner never messages
-   anyone individually, and sends no reminders. One short announcement, posted
-   everywhere the release notes are announced, points to the issue.
+   anyone individually. One short announcement, posted everywhere the release
+   notes are announced, points to the issue.
 3. Devs who choose to review their area's worksheet in `<version>/todo/` fix it, resolve every
    `<!-- REVIEW: ... -->` marker, move the file to `<version>/done/`, and open a
    PR that mentions the issue. `todo/` means "drafted, not yet reviewed by an
@@ -378,8 +378,8 @@ an entry a dev changed stays as they wrote it.
 3. Re-run Phase 5. A new audit item goes on the issue as a comment that tags
    the PR's author. Then re-run Phase 7 steps 2-3.
 4. Report what changed and which areas are still in `todo/`. Ask before each
-   GitHub write. Don't edit the issue's body (its table is a snapshot, not a
-   status tracker), and don't post reminders.
+   GitHub write. Don't edit the issue's body: its table is a snapshot, not a
+   status tracker.
 
 ## Finalize (`--finalize`)
 
