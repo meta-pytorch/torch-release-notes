@@ -18,8 +18,8 @@ The file structure is as follows:
 
 Starting with 2.16, the release-notes owner drafts the whole release with the
 Claude skill `draft-release-notes`, and all review happens on one GitHub issue
-in this repo. Nobody needs to be messaged individually: every request,
-question and reminder goes on the issue, tagging the people concerned.
+in this repo. Nobody needs to be messaged or reminded individually: every
+request and question goes on the issue, tagging the people concerned.
 
 The draft is publishable at all times. Human review is optional: every review
 request is a request, never a gate, and `--finalize` always produces a
@@ -56,12 +56,14 @@ logged in, and Python with `requests` and `marko`.
    issue. Review and merge with one approval. Owners who can't review say so
    on the issue, and anyone who knows the area can take it. Areas nobody
    reviews ship as drafted.
-6. Every few days, run `/draft-release-notes X.Y.0 --refresh`. It adds new
-   cherry-picks, moves PRs listed in `miscategorized.md`, reruns the audits and
-   checks, regenerates `final.md`, and updates the issue's status table. Near
-   the deadline it also writes a reminder comment that tags the owners of
-   areas still in `todo/`. If generating `final.md` fails because the notes
-   are over GitHub's size limit, work with your agent to shorten the
+6. Optionally, run `/draft-release-notes X.Y.0 --refresh` once or twice
+   during the review window. It adds new cherry-picks, moves PRs listed in
+   `miscategorized.md`, reruns the audits and checks, and regenerates
+   `final.md`, so the notes on `main` stay current and a size problem shows up
+   early. Skipping it never blocks publishing, because `--finalize` refreshes
+   first. The issue's table is a snapshot from when it opened; don't update
+   it, and don't send reminders. If generating `final.md` fails because the
+   notes are over GitHub's size limit, work with your agent to shorten the
    worksheets of the largest areas it lists; that's your job, not the
    reviewers'.
 
@@ -72,7 +74,7 @@ logged in, and Python with `requests` and `marko`.
 8. Ask for the final review of Highlights, BC-breaking changes, deprecations
    and new features in a comment on the issue, tagging the reviewer. It is a
    request; publishing doesn't wait for it.
-9. Run `/draft-release-notes X.Y.0 --finalize`. It refreshes once more and
+9. Run `/draft-release-notes X.Y.0 --finalize`. It refreshes first and
    regenerates `final.md` as the release body with `merge.py --publish`: PR
    links as `#N`, no REVIEW comments or AI-generated banner, under GitHub's
    125,000 characters and 500 PR references. It reports what ships without a
