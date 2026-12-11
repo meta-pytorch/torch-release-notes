@@ -44,8 +44,8 @@ for that change instead.
   ```
 ### deprecation
 ### new features
-### improvements
 - Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828), [#205032](https://github.com/pytorch/pytorch/pull/205032), [#204535](https://github.com/pytorch/pytorch/pull/204535), [#203610](https://github.com/pytorch/pytorch/pull/203610), [#203611](https://github.com/pytorch/pytorch/pull/203611), [#203612](https://github.com/pytorch/pytorch/pull/203612), [#205742](https://github.com/pytorch/pytorch/pull/205742), [#204724](https://github.com/pytorch/pytorch/pull/204724))
+### improvements
 - Upgrade cuDNN to 9.28.1 and NCCL to 2.32.3 in the CUDA wheels ([#204817](https://github.com/pytorch/pytorch/pull/204817), [#199979](https://github.com/pytorch/pytorch/pull/199979))
 - Upgrade the XPU wheels to Intel Deep Learning Essentials 2026.2, OMIX 0.5.0 and `intel-pti` 1.2.1, and ship one `cp312-abi3` XPU Triton wheel for Python 3.12+ ([#202396](https://github.com/pytorch/pytorch/pull/202396), [#206796](https://github.com/pytorch/pytorch/pull/206796), [#205857](https://github.com/pytorch/pytorch/pull/205857))
 - Build the Python 3.15 and 3.15t wheels against the final CPython 3.15 release ([#203429](https://github.com/pytorch/pytorch/pull/203429))
