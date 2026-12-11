@@ -42,21 +42,6 @@ for that change instead.
   ```bash
   pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
   ```
-- macOS wheels no longer include the TorchScript Metal and Core ML export paths ([#204481](https://github.com/pytorch/pytorch/pull/204481))
-
-  `torch.utils.mobile_optimizer.optimize_for_mobile(..., backend="metal")`, which prepares TorchScript models for the legacy iOS Metal backend (not MPS), and lowering to the `coreml` backend with `torch._C._jit_to_backend` no longer work in the macOS wheels: the wheels are no longer built with `USE_PYTORCH_METAL_EXPORT` and `USE_COREML_DELEGATE`, so the `metal_prepack` operators and the Core ML preprocess are not registered. Both belong to the deprecated TorchScript and PyTorch Mobile stack, which ExecuTorch replaces. To keep using them, build PyTorch from source with `USE_PYTORCH_METAL_EXPORT=1` and `USE_COREML_DELEGATE=1`.
-
-  Version 2.15:
-  ```python
-  >>> from torch.utils.mobile_optimizer import optimize_for_mobile
-  >>> optimize_for_mobile(torch.jit.script(model), backend="metal")  # returns the optimized module
-  ```
-
-  Version 2.16:
-  ```python
-  >>> optimize_for_mobile(torch.jit.script(model), backend="metal")  # raises RuntimeError: the metal_prepack operators are not registered
-  ```
-  <!-- REVIEW: Not run (needs macOS). Confirm the exact error text, and that Core ML lowering fails the same way. -->
 ### deprecation
 ### new features
 ### improvements
