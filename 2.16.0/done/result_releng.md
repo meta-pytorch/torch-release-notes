@@ -28,18 +28,19 @@ for that change instead.
 ### bc breaking
 - Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
 
-  The wheels no longer ship CUDA DLLs in `torch\lib`. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds. Installs that skip dependencies (`--no-deps`, a copied `torch` wheel) warn `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the packages too.
+  The wheels no longer ship CUDA DLLs in `torch\lib`, which brings the Windows CUDA 13.2 wheel from about 2 GB down to about 540 MB. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds, and `import torch` loads the libraries through `cuda-pathfinder`. Installs that skip dependencies (`--no-deps`, or a copied `torch` wheel) warn `cuda-pathfinder is not installed or is unable to find DLLs; falling back to CUDA DLLs from the torch package.` or `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the dependencies too.
 
   Version 2.15:
   ```bash
-  pip install --no-deps torch-2.15.0-cp312-cp312-win_amd64.whl  # CUDA DLLs bundled
+  # The CUDA DLLs are bundled in the torch wheel, so it works on its own
+  pip install --no-deps torch --index-url https://download.pytorch.org/whl/cu132
   ```
 
   Version 2.16:
   ```bash
-  pip install torch --index-url https://download.pytorch.org/whl/cu132  # adds the NVIDIA packages
+  # Installs torch and the NVIDIA CUDA packages it loads
+  pip install torch --index-url https://download.pytorch.org/whl/cu132
   ```
-  <!-- REVIEW: Not run (needs Windows with a GPU). Confirm download.pytorch.org serves the Windows nvidia-*/cuda-toolkit packages. -->
 - ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
 
   Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
@@ -53,6 +54,21 @@ for that change instead.
   ```bash
   pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
   ```
+- macOS wheels no longer include the TorchScript Metal and Core ML export paths ([#204481](https://github.com/pytorch/pytorch/pull/204481))
+
+  `torch.utils.mobile_optimizer.optimize_for_mobile(..., backend="metal")`, which prepares TorchScript models for the legacy iOS Metal backend (not MPS), and lowering to the `coreml` backend with `torch._C._jit_to_backend` no longer work in the macOS wheels: the wheels are no longer built with `USE_PYTORCH_METAL_EXPORT` and `USE_COREML_DELEGATE`, so the `metal_prepack` operators and the Core ML preprocess are not registered. Both belong to the deprecated TorchScript and PyTorch Mobile stack, which ExecuTorch replaces. To keep using them, build PyTorch from source with `USE_PYTORCH_METAL_EXPORT=1` and `USE_COREML_DELEGATE=1`.
+
+  Version 2.15:
+  ```python
+  >>> from torch.utils.mobile_optimizer import optimize_for_mobile
+  >>> optimize_for_mobile(torch.jit.script(model), backend="metal")  # returns the optimized module
+  ```
+
+  Version 2.16:
+  ```python
+  >>> optimize_for_mobile(torch.jit.script(model), backend="metal")  # raises RuntimeError: the metal_prepack operators are not registered
+  ```
+  <!-- REVIEW: Not run (needs macOS). Confirm the exact error text, and that Core ML lowering fails the same way. -->
 ### deprecation
 ### new features
 ### improvements
@@ -62,17 +78,13 @@ for that change instead.
 - Build the Python 3.15 and 3.15t wheels against the final CPython 3.15 release ([#203429](https://github.com/pytorch/pytorch/pull/203429))
 - Raise the minimum `typing-extensions` to 4.15.0 ([#186969](https://github.com/pytorch/pytorch/pull/186969))
 - Shrink the CUDA wheels by compressing their ahead-of-time compiled CuTeDSL and Triton kernels ([#205671](https://github.com/pytorch/pytorch/pull/205671))
-  <!-- REVIEW: add the wheel size reduction if known. -->
-- Put the pinned dependencies in their own layer of the official Docker images, so pulling a newer image downloads less ([#203226](https://github.com/pytorch/pytorch/pull/203226))
-  <!-- REVIEW: confirm layer reuse works, incl. release images. -->
+- Install torch's pinned dependencies as their own layer in the official Docker images, so pulling a newer nightly image re-downloads only the torch, torchvision and torchaudio layer when the pins have not changed: about 0.7 GB of the 3.6 GB CUDA 13.2 runtime image, instead of nearly all of it ([#203226](https://github.com/pytorch/pytorch/pull/203226))
 ### bug fixes
 - Fix `pip check` rejecting `nvidia-cusparselt-cu13` after installing the Linux aarch64 CUDA wheels ([#202090](https://github.com/pytorch/pytorch/pull/202090))
-- Move the CUDA 13.4 wheels to 13.4.3 and pin cuBLAS 13.4.3.11 in the CUDA 13.2 wheels, fixing wrong results in emulated and grouped GEMMs ([#203545](https://github.com/pytorch/pytorch/pull/203545))
-  <!-- REVIEW: CUDA 13.4 Linux wheels keep `nvidia-cublas>=13.7.0.27,<=13.8.1.7`; do they get the fix? -->
+- Fix wrong results from cuBLAS fixed-point emulated matmuls and cuBLASLt grouped GEMMs in the Linux CUDA 13.2 wheels by requiring cuBLAS 13.4.3.11, and update the CUDA 13.4 wheels to CUDA 13.4.3 ([#203545](https://github.com/pytorch/pytorch/pull/203545))
 - Update MKL to 2026.2.0 in x86 wheels, fixing `torch.linalg.svd` raising `LinAlgError` on clustered singular values ([#203059](https://github.com/pytorch/pytorch/pull/203059))
 ### performance
 - Build macOS wheels with oneDNN on Accelerate instead of NNPACK: CPU convolutions are about 2.6x and LSTMs up to 2x faster on Apple silicon ([#203227](https://github.com/pytorch/pytorch/pull/203227), [#204481](https://github.com/pytorch/pytorch/pull/204481))
-  <!-- REVIEW: #204481 also drops the Metal export and Core ML delegate from macOS wheels; confirm not BC. -->
 ### docs
 - Remove the pre-review step from the PR lifecycle in `CONTRIBUTING.md` ([#204234](https://github.com/pytorch/pytorch/pull/204234))
 ### devs
@@ -109,7 +121,6 @@ for that change instead.
 - Run the Cuspy/CUPTI tests on B200 for PRs that touch Cuspy ([#203844](https://github.com/pytorch/pytorch/pull/203844))
 - Add host function signatures and the eager launch for CuTeDSL user kernels ([#203537](https://github.com/pytorch/pytorch/pull/203537))
 - Add functionalization and the written-argument overlap check for CuTeDSL user-kernel higher-order operators ([#202443](https://github.com/pytorch/pytorch/pull/202443))
-  <!-- REVIEW: #202443 and #203537 are internal steps of the CuTeDSL user-kernel stack (labeled releng); the user-facing entry belongs with the wrap_cutedsl / torch.compile PRs in the inductor or dynamo worksheets. -->
 - Enable full FakeTensor and compiler CI coverage for the native C++ FakeTensor mode ([#205094](https://github.com/pytorch/pytorch/pull/205094))
 - Add @fffrog as reviewer for PRs to testcase refactoring ([#199835](https://github.com/pytorch/pytorch/pull/199835))
 - Switch the CI image jenkins user from uid 1000 to 1001 ([#199360](https://github.com/pytorch/pytorch/pull/199360))
@@ -253,103 +264,103 @@ for that change instead.
 - Make automated PR re-reviews settle earlier findings instead of raising new objections ([#202634](https://github.com/pytorch/pytorch/pull/202634))
 - Give automated PR re-reviews the interdiff since the last automated review ([#202667](https://github.com/pytorch/pytorch/pull/202667))
 - Update Metamates merge rule ([#203299](https://github.com/pytorch/pytorch/pull/203299))
-- [vision hash update] update the pinned vision hash ([#203135](https://github.com/pytorch/pytorch/pull/203135))
-- [pr-review] Tell the author when a PR is too large for automated review ([#203136](https://github.com/pytorch/pytorch/pull/203136))
-- [torchtitan hash update] update the pinned torchtitan hash ([#203134](https://github.com/pytorch/pytorch/pull/203134))
-- [ROCm][CI] Run transformer tests on RX7900 ([#203391](https://github.com/pytorch/pytorch/pull/203391))
-- [mergebot] Accept the path-named docker-builds workflow in the docker gate ([#203489](https://github.com/pytorch/pytorch/pull/203489))
+- Update the pinned vision hash ([#203135](https://github.com/pytorch/pytorch/pull/203135))
+- Tell the author when a PR is too large for the automated PR review ([#203136](https://github.com/pytorch/pytorch/pull/203136))
+- Update the pinned torchtitan hash ([#203134](https://github.com/pytorch/pytorch/pull/203134))
+- Run transformer tests on RX7900 ([#203391](https://github.com/pytorch/pytorch/pull/203391))
+- Accept the path-named docker-builds workflow in the merge bot's docker gate ([#203489](https://github.com/pytorch/pytorch/pull/203489))
 - Add dsashidh and ayushsatyam146 to Dynamo merge rules ([#203419](https://github.com/pytorch/pytorch/pull/203419))
 - Remove the duplicate compile-time autotune CI run ([#203624](https://github.com/pytorch/pytorch/pull/203624))
-- [mergebot] Wait for every check of the PRs a stacked merge lands below the merged one ([#203691](https://github.com/pytorch/pytorch/pull/203691))
+- Make the merge bot wait for every check of the PRs a stacked merge lands below the merged one ([#203691](https://github.com/pytorch/pytorch/pull/203691))
 - Update Metamates merge rule ([#203708](https://github.com/pytorch/pytorch/pull/203708))
-- [pr-review] Let meta-codesync start hardened re-reviews of co-dev PRs ([#203647](https://github.com/pytorch/pytorch/pull/203647))
+- Let meta-codesync start hardened automated re-reviews of co-dev PRs ([#203647](https://github.com/pytorch/pytorch/pull/203647))
 - Move TestNestedTensorOpInfo to the periodic CI config ([#203064](https://github.com/pytorch/pytorch/pull/203064))
 - Update timm to released v1.0.31 without import-time JIT interface ([#203783](https://github.com/pytorch/pytorch/pull/203783))
-- [CI] Drop py3.11 dynamo_wrapped from pull, trunk already runs it ([#203768](https://github.com/pytorch/pytorch/pull/203768))
-- [CI] Move py3.14 dynamo_wrapped from pull to trunk ([#203769](https://github.com/pytorch/pytorch/pull/203769))
-- [pr-review] Withdraw automated change requests when `no automated review` is added ([#203477](https://github.com/pytorch/pytorch/pull/203477))
+- Drop py3.11 dynamo_wrapped from pull, trunk already runs it ([#203768](https://github.com/pytorch/pytorch/pull/203768))
+- Move py3.14 dynamo_wrapped from pull to trunk ([#203769](https://github.com/pytorch/pytorch/pull/203769))
+- Withdraw the automated PR review's change requests when `no automated review` is added ([#203477](https://github.com/pytorch/pytorch/pull/203477))
 - Move the LLM TD heuristic to the test-infra embedding code ([#203467](https://github.com/pytorch/pytorch/pull/203467))
-- [torchtitan hash update] update the pinned torchtitan hash ([#203707](https://github.com/pytorch/pytorch/pull/203707))
+- Update the pinned torchtitan hash ([#203707](https://github.com/pytorch/pytorch/pull/203707))
 - Update Metamates merge rule ([#203880](https://github.com/pytorch/pytorch/pull/203880))
-- [CI] Replace dynamo_wrapped in pull with 3.13 ([#203884](https://github.com/pytorch/pytorch/pull/203884))
-- [torchtitan hash update] update the pinned torchtitan hash ([#203944](https://github.com/pytorch/pytorch/pull/203944))
-- [CI] Fix the vLLM wheel build after vLLM moved use_existing_torch.py to tools/ ([#203960](https://github.com/pytorch/pytorch/pull/203960))
-- [CI] Run Lint's collect_env jobs on ubuntu-24.04 ([#203982](https://github.com/pytorch/pytorch/pull/203982))
+- Replace dynamo_wrapped in pull with 3.13 ([#203884](https://github.com/pytorch/pytorch/pull/203884))
+- Update the pinned torchtitan hash ([#203944](https://github.com/pytorch/pytorch/pull/203944))
+- Fix the vLLM wheel build after vLLM moved use_existing_torch.py to tools/ ([#203960](https://github.com/pytorch/pytorch/pull/203960))
+- Run Lint's collect_env jobs on ubuntu-24.04 ([#203982](https://github.com/pytorch/pytorch/pull/203982))
 - Update Metamates merge rule ([#203997](https://github.com/pytorch/pytorch/pull/203997))
-- [trymerge] Wait, bounded, for a failed job's classification that is still on the way ([#203462](https://github.com/pytorch/pytorch/pull/203462))
-- [torchtitan hash update] update the pinned torchtitan hash ([#203996](https://github.com/pytorch/pytorch/pull/203996))
-- [CI] Move crossref tests from pull to periodic ([#203396](https://github.com/pytorch/pytorch/pull/203396))
+- Make the merge bot wait, bounded, for a failed job's classification that is still on the way ([#203462](https://github.com/pytorch/pytorch/pull/203462))
+- Update the pinned torchtitan hash ([#203996](https://github.com/pytorch/pytorch/pull/203996))
+- Move crossref tests from pull to periodic ([#203396](https://github.com/pytorch/pytorch/pull/203396))
 - Keep base branches of open PRs in delete_old_branches.py ([#204268](https://github.com/pytorch/pytorch/pull/204268))
-- [CI] Record wheel sizes of Linux CI builds ([#204162](https://github.com/pytorch/pytorch/pull/204162))
-- [BE-week] Skip GENERIC test classes on CUDA and ROCm jobs ([#203696](https://github.com/pytorch/pytorch/pull/203696))
+- Record wheel sizes of Linux CI builds ([#204162](https://github.com/pytorch/pytorch/pull/204162))
+- Skip GENERIC test classes on CUDA and ROCm jobs ([#203696](https://github.com/pytorch/pytorch/pull/203696))
 - Update Metamates merge rule ([#204331](https://github.com/pytorch/pytorch/pull/204331))
-- [ROCm] Update rocm preview wheel to 10.3.0a20261110 ([#202821](https://github.com/pytorch/pytorch/pull/202821))
-- [CI] Update XPU not applicable test files in XPU_BLOCKLIST  ([#196950](https://github.com/pytorch/pytorch/pull/196950))
-- [CI] Bump requests pin in filter-test-configs and upload-utilization-stats to 2.32.5 ([#204473](https://github.com/pytorch/pytorch/pull/204473))
+- Update the ROCm preview CI wheel to 10.3.0a20261110 ([#202821](https://github.com/pytorch/pytorch/pull/202821))
+- Update the XPU not-applicable test files in XPU_BLOCKLIST ([#196950](https://github.com/pytorch/pytorch/pull/196950))
+- Bump requests pin in filter-test-configs and upload-utilization-stats to 2.32.5 ([#204473](https://github.com/pytorch/pytorch/pull/204473))
 - Update Metamates merge rule ([#204526](https://github.com/pytorch/pytorch/pull/204526))
-- [torchtitan hash update] update the pinned torchtitan hash ([#204332](https://github.com/pytorch/pytorch/pull/204332))
+- Update the pinned torchtitan hash ([#204332](https://github.com/pytorch/pytorch/pull/204332))
 - Add RBLN-SW/torch-rbln to CRCR allowlist as L1 ([#193925](https://github.com/pytorch/pytorch/pull/193925))
-- [CD] Use ECR for ciflow/binaries when the PR has a ciflow/docker run ([#204497](https://github.com/pytorch/pytorch/pull/204497))
+- Use ECR for ciflow/binaries when the PR has a ciflow/docker run ([#204497](https://github.com/pytorch/pytorch/pull/204497))
 - Check mergeability of GitHub-native stacks ([#204314](https://github.com/pytorch/pytorch/pull/204314))
 - apply-lint: tell authors when the lint commit breaks a GitHub stack ([#204306](https://github.com/pytorch/pytorch/pull/204306))
-- [ROCm][CI] Run rocm-rx7900 tests as job pods without Docker-in-Docker ([#202786](https://github.com/pytorch/pytorch/pull/202786))
-- [pr-review] A maintainer's thumbs-down settles an earlier finding ([#204550](https://github.com/pytorch/pytorch/pull/204550))
-- [CI] Advisor: use a dedicated GitHub App token instead of GITHUB_TOKEN ([#204662](https://github.com/pytorch/pytorch/pull/204662))
+- Run rocm-rx7900 tests as job pods without Docker-in-Docker ([#202786](https://github.com/pytorch/pytorch/pull/202786))
+- Let a maintainer's thumbs-down settle an earlier automated PR review finding ([#204550](https://github.com/pytorch/pytorch/pull/204550))
+- Use a dedicated GitHub App token instead of GITHUB_TOKEN in the CI advisor ([#204662](https://github.com/pytorch/pytorch/pull/204662))
 - Update Metamates merge rule ([#204872](https://github.com/pytorch/pytorch/pull/204872))
-- [torchtitan hash update] update the pinned torchtitan hash ([#204674](https://github.com/pytorch/pytorch/pull/204674))
-- [torchtitan hash update] update the pinned torchtitan hash ([#204949](https://github.com/pytorch/pytorch/pull/204949))
-- [torchtitan hash update] update the pinned torchtitan hash ([#205072](https://github.com/pytorch/pytorch/pull/205072))
-- [torchci] Write and upload XPU test run reports ([#204848](https://github.com/pytorch/pytorch/pull/204848))
-- [CD] Extract runtime path and dependency copying helpers for Linux wheels ([#201028](https://github.com/pytorch/pytorch/pull/201028))
-- [CI] Remove the unused get_workflow_conclusion job from upload-test-stats ([#204840](https://github.com/pytorch/pytorch/pull/204840))
-- [CI] Take the job id from job.check_run_id instead of the GitHub API ([#204839](https://github.com/pytorch/pytorch/pull/204839))
-- [CI] Pin helion to 1.5.2 in docker images ([#205187](https://github.com/pytorch/pytorch/pull/205187))
+- Update the pinned torchtitan hash ([#204674](https://github.com/pytorch/pytorch/pull/204674))
+- Update the pinned torchtitan hash ([#204949](https://github.com/pytorch/pytorch/pull/204949))
+- Update the pinned torchtitan hash ([#205072](https://github.com/pytorch/pytorch/pull/205072))
+- Write and upload XPU test run reports ([#204848](https://github.com/pytorch/pytorch/pull/204848))
+- Extract runtime path and dependency copying helpers for Linux wheels ([#201028](https://github.com/pytorch/pytorch/pull/201028))
+- Remove the unused get_workflow_conclusion job from upload-test-stats ([#204840](https://github.com/pytorch/pytorch/pull/204840))
+- Take the job id from job.check_run_id instead of the GitHub API ([#204839](https://github.com/pytorch/pytorch/pull/204839))
+- Pin helion to 1.5.2 in docker images ([#205187](https://github.com/pytorch/pytorch/pull/205187))
 - Add ROCm/pytorch-windows-ci to CRCR allowlist as L1. ([#204846](https://github.com/pytorch/pytorch/pull/204846))
-- [CD] Remove redundant libgomp NEEDED replacement ([#201032](https://github.com/pytorch/pytorch/pull/201032))
+- Remove redundant libgomp NEEDED replacement ([#201032](https://github.com/pytorch/pytorch/pull/201032))
 - Hardened PR review: read with a dedicated App token in prepare ([#205406](https://github.com/pytorch/pytorch/pull/205406))
 - Update Metamates merge rule ([#205417](https://github.com/pytorch/pytorch/pull/205417))
-- [CI][XPU] Reduce noble-xpu CI image size by ~28GB ([#205281](https://github.com/pytorch/pytorch/pull/205281))
-- [trymerge] Revive test_merge_ghstack_into, delete dead test_gql_retrieve_checksuites ([#203140](https://github.com/pytorch/pytorch/pull/203140))
-- [CI] Support daily periodic tests with @periodic(hours=24) ([#203471](https://github.com/pytorch/pytorch/pull/203471))
-- [CI] Add timeouts to the macOS build job ([#205598](https://github.com/pytorch/pytorch/pull/205598))
+- Reduce noble-xpu CI image size by ~28GB ([#205281](https://github.com/pytorch/pytorch/pull/205281))
+- Revive the merge bot's test_merge_ghstack_into and delete the dead test_gql_retrieve_checksuites ([#203140](https://github.com/pytorch/pytorch/pull/203140))
+- Support daily periodic tests with @periodic(hours=24) ([#203471](https://github.com/pytorch/pytorch/pull/203471))
+- Add timeouts to the macOS build job ([#205598](https://github.com/pytorch/pytorch/pull/205598))
 - Update Metamates merge rule ([#205599](https://github.com/pytorch/pytorch/pull/205599))
-- [CI] Run the FA3 wheel upload in a dedicated environment with approval and an artifact preview ([#205576](https://github.com/pytorch/pytorch/pull/205576))
-- [ROCm][CI] Hard-code MI350 runner labels (mi350.N and mi350.dpx.N) ([#203654](https://github.com/pytorch/pytorch/pull/203654))
+- Run the FA3 wheel upload in a dedicated environment with approval and an artifact preview ([#205576](https://github.com/pytorch/pytorch/pull/205576))
+- Hard-code MI350 runner labels (mi350.N and mi350.dpx.N) ([#203654](https://github.com/pytorch/pytorch/pull/203654))
 - Add label_parents to OWNERSHIP.yaml and generate label_to_label.yml rules from it ([#205734](https://github.com/pytorch/pytorch/pull/205734))
-- [ROCm] Remove DMA copy size workaround ([#205736](https://github.com/pytorch/pytorch/pull/205736))
-- [trymerge] Test that lower stacked PRs skip the same checks as the top PR ([#205625](https://github.com/pytorch/pytorch/pull/205625))
+- Remove the ROCm DMA copy size workaround from CI ([#205736](https://github.com/pytorch/pytorch/pull/205736))
+- Test that the merge bot's lower stacked PRs skip the same checks as the top PR ([#205625](https://github.com/pytorch/pytorch/pull/205625))
 - Update Metamates merge rule ([#205778](https://github.com/pytorch/pytorch/pull/205778))
-- [pr-review] Run both review stages with claude-code-action's base-action ([#205735](https://github.com/pytorch/pytorch/pull/205735))
-- [torchtitan hash update] update the pinned torchtitan hash ([#205416](https://github.com/pytorch/pytorch/pull/205416))
-- [audio hash update] update the pinned audio hash ([#205777](https://github.com/pytorch/pytorch/pull/205777))
-- [CRCR] Add versi379/pytorch-tccl-ci to the L2 allowlist (TCCL CI for MPS) ([#205400](https://github.com/pytorch/pytorch/pull/205400))
-- [Auto PR Triage] Run on every PR, not only `open source` ones ([#205753](https://github.com/pytorch/pytorch/pull/205753))
-- [ROCm][CI] Test manywheel binaries in the ECR builder image ([#199932](https://github.com/pytorch/pytorch/pull/199932))
-- [mergebot] Run helper scripts from a copy staged at checkout ([#205960](https://github.com/pytorch/pytorch/pull/205960))
-- [CI] Allow Click 8.4.2+ in TorchTitan tests ([#205878](https://github.com/pytorch/pytorch/pull/205878))
-- [torchtitan hash update] update the pinned torchtitan hash ([#205963](https://github.com/pytorch/pytorch/pull/205963))
-- [torchtitan hash update] update the pinned torchtitan hash ([#206041](https://github.com/pytorch/pytorch/pull/206041))
-- [vision hash update] update the pinned vision hash ([#205962](https://github.com/pytorch/pytorch/pull/205962))
+- Run both automated PR review stages with claude-code-action's base-action ([#205735](https://github.com/pytorch/pytorch/pull/205735))
+- Update the pinned torchtitan hash ([#205416](https://github.com/pytorch/pytorch/pull/205416))
+- Update the pinned audio hash ([#205777](https://github.com/pytorch/pytorch/pull/205777))
+- Add versi379/pytorch-tccl-ci to the L2 allowlist (TCCL CI for MPS) ([#205400](https://github.com/pytorch/pytorch/pull/205400))
+- Run auto PR triage on every PR, not only `open source` ones ([#205753](https://github.com/pytorch/pytorch/pull/205753))
+- Test manywheel binaries in the ECR builder image ([#199932](https://github.com/pytorch/pytorch/pull/199932))
+- Run the merge bot's helper scripts from a copy staged at checkout ([#205960](https://github.com/pytorch/pytorch/pull/205960))
+- Allow Click 8.4.2+ in TorchTitan tests ([#205878](https://github.com/pytorch/pytorch/pull/205878))
+- Update the pinned torchtitan hash ([#205963](https://github.com/pytorch/pytorch/pull/205963))
+- Update the pinned torchtitan hash ([#206041](https://github.com/pytorch/pytorch/pull/206041))
+- Update the pinned vision hash ([#205962](https://github.com/pytorch/pytorch/pull/205962))
 - Extend MPS merge rules ([#206289](https://github.com/pytorch/pytorch/pull/206289))
-- [CI] Restore B200 Inductor benchmark coverage ([#205601](https://github.com/pytorch/pytorch/pull/205601))
-- [CI] Cap redis below 8.2.0 ([#206270](https://github.com/pytorch/pytorch/pull/206270))
+- Restore B200 Inductor benchmark coverage ([#205601](https://github.com/pytorch/pytorch/pull/205601))
+- Cap redis below 8.2.0 ([#206270](https://github.com/pytorch/pytorch/pull/206270))
 - Add thomasywang as a profiler codeowner ([#206497](https://github.com/pytorch/pytorch/pull/206497))
 - Create an empty experimental workflow ([#206528](https://github.com/pytorch/pytorch/pull/206528))
 - Add test_transformers.py to XPU merge rule ([#206418](https://github.com/pytorch/pytorch/pull/206418))
-- [torchtitan hash update] update the pinned torchtitan hash ([#206166](https://github.com/pytorch/pytorch/pull/206166))
-- [ROCm][CI] Run vec_test_all_types on ROCm ([#206477](https://github.com/pytorch/pytorch/pull/206477))
-- [ROCm] Tighten the packed-atomic test and its test-only switch ([#206531](https://github.com/pytorch/pytorch/pull/206531))
+- Update the pinned torchtitan hash ([#206166](https://github.com/pytorch/pytorch/pull/206166))
+- Run vec_test_all_types on ROCm ([#206477](https://github.com/pytorch/pytorch/pull/206477))
+- Tighten the packed-atomic test and its test-only switch ([#206531](https://github.com/pytorch/pytorch/pull/206531))
 - Update Metamates merge rule ([#206697](https://github.com/pytorch/pytorch/pull/206697))
-- [torchtitan hash update] update the pinned torchtitan hash ([#206696](https://github.com/pytorch/pytorch/pull/206696))
+- Update the pinned torchtitan hash ([#206696](https://github.com/pytorch/pytorch/pull/206696))
 - Install nccl-extensions 0.2.0 in CI and load its versioned libnccl_ep ([#204970](https://github.com/pytorch/pytorch/pull/204970))
-- [xpu] Keep going after consistent failures on viable/strict runs ([#206208](https://github.com/pytorch/pytorch/pull/206208))
+- Keep going after consistent failures on viable/strict runs ([#206208](https://github.com/pytorch/pytorch/pull/206208))
 - Update Metamates merge rule ([#206838](https://github.com/pytorch/pytorch/pull/206838))
-- [torchtitan hash update] update the pinned torchtitan hash ([#206837](https://github.com/pytorch/pytorch/pull/206837))
-- [CI] Mirror nightly docker images to Hugging Face registry (experimental) ([#204685](https://github.com/pytorch/pytorch/pull/204685))
-- [torchtitan hash update] update the pinned torchtitan hash ([#206934](https://github.com/pytorch/pytorch/pull/206934))
-- [CI] Move experimental-arch docker images to their own workflow ([#194057](https://github.com/pytorch/pytorch/pull/194057))
-- [torchtitan hash update] update the pinned torchtitan hash ([#207012](https://github.com/pytorch/pytorch/pull/207012))
-- [torchtitan hash update] update the pinned torchtitan hash ([#207075](https://github.com/pytorch/pytorch/pull/207075))
+- Update the pinned torchtitan hash ([#206837](https://github.com/pytorch/pytorch/pull/206837))
+- Mirror nightly docker images to Hugging Face registry (experimental) ([#204685](https://github.com/pytorch/pytorch/pull/204685))
+- Update the pinned torchtitan hash ([#206934](https://github.com/pytorch/pytorch/pull/206934))
+- Move experimental-arch docker images to their own workflow ([#194057](https://github.com/pytorch/pytorch/pull/194057))
+- Update the pinned torchtitan hash ([#207012](https://github.com/pytorch/pytorch/pull/207012))
+- Update the pinned torchtitan hash ([#207075](https://github.com/pytorch/pytorch/pull/207075))
 - Port distributed issue triage to the pi agent harness ([#199588](https://github.com/pytorch/pytorch/pull/199588))
 - Route distributed issues in first-pass triage and drop the second pass ([#203484](https://github.com/pytorch/pytorch/pull/203484))
 - Add GB300 smoke tests on CUDA 13.4 to CI ([#200639](https://github.com/pytorch/pytorch/pull/200639))
