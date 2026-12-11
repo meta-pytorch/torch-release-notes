@@ -29,6 +29,9 @@ for that change instead.
 - Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
 
   The wheels no longer ship CUDA DLLs in `torch\lib`, which brings the Windows CUDA 13.2 wheel from about 2 GB down to about 540 MB. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds, and `import torch` loads the libraries through `cuda-pathfinder`. Installs that skip dependencies (`--no-deps`, or a copied `torch` wheel) warn `cuda-pathfinder is not installed or is unable to find DLLs; falling back to CUDA DLLs from the torch package.` or `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the dependencies too.
+### deprecation
+### new features
+- Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828), [#205032](https://github.com/pytorch/pytorch/pull/205032), [#204535](https://github.com/pytorch/pytorch/pull/204535), [#203610](https://github.com/pytorch/pytorch/pull/203610), [#203611](https://github.com/pytorch/pytorch/pull/203611), [#203612](https://github.com/pytorch/pytorch/pull/203612), [#205742](https://github.com/pytorch/pytorch/pull/205742), [#204724](https://github.com/pytorch/pytorch/pull/204724))
 - ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
 
   Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
@@ -42,9 +45,6 @@ for that change instead.
   ```bash
   pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
   ```
-### deprecation
-### new features
-- Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828), [#205032](https://github.com/pytorch/pytorch/pull/205032), [#204535](https://github.com/pytorch/pytorch/pull/204535), [#203610](https://github.com/pytorch/pytorch/pull/203610), [#203611](https://github.com/pytorch/pytorch/pull/203611), [#203612](https://github.com/pytorch/pytorch/pull/203612), [#205742](https://github.com/pytorch/pytorch/pull/205742), [#204724](https://github.com/pytorch/pytorch/pull/204724))
 ### improvements
 - Upgrade cuDNN to 9.28.1 and NCCL to 2.32.3 in the CUDA wheels ([#204817](https://github.com/pytorch/pytorch/pull/204817), [#199979](https://github.com/pytorch/pytorch/pull/199979))
 - Upgrade the XPU wheels to Intel Deep Learning Essentials 2026.2, OMIX 0.5.0 and `intel-pti` 1.2.1, and ship one `cp312-abi3` XPU Triton wheel for Python 3.12+ ([#202396](https://github.com/pytorch/pytorch/pull/202396), [#206796](https://github.com/pytorch/pytorch/pull/206796), [#205857](https://github.com/pytorch/pytorch/pull/205857))
