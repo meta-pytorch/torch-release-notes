@@ -29,18 +29,6 @@ for that change instead.
 - Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
 
   The wheels no longer ship CUDA DLLs in `torch\lib`, which brings the Windows CUDA 13.2 wheel from about 2 GB down to about 540 MB. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds, and `import torch` loads the libraries through `cuda-pathfinder`. Installs that skip dependencies (`--no-deps`, or a copied `torch` wheel) warn `cuda-pathfinder is not installed or is unable to find DLLs; falling back to CUDA DLLs from the torch package.` or `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the dependencies too.
-
-  Version 2.15:
-  ```bash
-  # The CUDA DLLs are bundled in the torch wheel, so it works on its own
-  pip install --no-deps torch --index-url https://download.pytorch.org/whl/cu132
-  ```
-
-  Version 2.16:
-  ```bash
-  # Installs torch and the NVIDIA CUDA packages it loads
-  pip install torch --index-url https://download.pytorch.org/whl/cu132
-  ```
 - ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
 
   Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
