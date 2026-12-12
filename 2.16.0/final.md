@@ -16,6 +16,7 @@
 
 - **Deprecated TorchScript frontend APIs are removed:** `torch.jit.script`, `trace`, `load`, `save`, `freeze` and related APIs, and `torch.load` of TorchScript archives, now raise errors; migrate to `torch.export` and `torch.compile` ([#203621](https://github.com/pytorch/pytorch/pull/203621))
 - **`torch.compiler.precompile` captures whole programs:** `DynamoTracer` is the default, so a capture can span graph breaks, shape-dependent branches and multiple calls, and serving can run with no compilation at all ([#198138](https://github.com/pytorch/pytorch/pull/198138), [#198217](https://github.com/pytorch/pytorch/pull/198217), [#198953](https://github.com/pytorch/pytorch/pull/198953))
+- **C++ FakeTensor (opt-in)** speeds up the FakeTensor work behind `torch.compile` and `torch.export` by about 22x per operator and reduces compile time by up to 30%; set `torch._dynamo.config.use_cpp_fake_tensor = True` or `CPP_FAKETENSOR=1`, with no code changes ([#203092](https://github.com/pytorch/pytorch/pull/203092), [#203853](https://github.com/pytorch/pytorch/pull/203853), [#204979](https://github.com/pytorch/pytorch/pull/204979), [#205160](https://github.com/pytorch/pytorch/pull/205160))
 - **Public functional collectives** in `torch.distributed.functional_collectives`, with autograd support and per-collective NCCL configuration; `torch.distributed.nn.functional` is deprecated ([#200479](https://github.com/pytorch/pytorch/pull/200479), [#194826](https://github.com/pytorch/pytorch/pull/194826), [#200480](https://github.com/pytorch/pytorch/pull/200480))
 - **Encrypted distributed traffic:** TCPStore rendezvous can use TLS with certificates or TLS 1.3 pre-shared keys, and NCCL TCP sockets can be encrypted with a pre-shared key ([#204159](https://github.com/pytorch/pytorch/pull/204159), [#204294](https://github.com/pytorch/pytorch/pull/204294), [#204291](https://github.com/pytorch/pytorch/pull/204291))
 - **Process group backends written in Python** through the new public `dist.BackendBase`, and one-sided transports gain a Mooncake backend and multi-peer endpoints ([#200689](https://github.com/pytorch/pytorch/pull/200689), [#202780](https://github.com/pytorch/pytorch/pull/202780), [#202536](https://github.com/pytorch/pytorch/pull/202536))
@@ -716,37 +717,6 @@ torch::stable::SymInt my_size(torch::stable::SymInt size) {
 }
 ```
 
-## Release Engineering
-
-### Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them ([#194056](https://github.com/pytorch/pytorch/pull/194056), [#202589](https://github.com/pytorch/pytorch/pull/202589))
-
-The wheels no longer ship CUDA DLLs in `torch\lib`. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds. Installs that skip dependencies (`--no-deps`, a copied `torch` wheel) warn `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the packages too.
-
-Version 2.15:
-```bash
-pip install --no-deps torch-2.15.0-cp312-cp312-win_amd64.whl  # CUDA DLLs bundled
-```
-
-Version 2.16:
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu132  # adds the NVIDIA packages
-```
-<!-- REVIEW: Not run (needs Windows with a GPU). Confirm download.pytorch.org serves the Windows nvidia-*/cuda-toolkit packages. -->
-
-### ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
-
-Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
-
-Version 2.15:
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/rocm7.14  # or rocm10.0
-```
-
-Version 2.16:
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
-```
-
 ## CUDA
 
 ### For a fixed seed, `exponential_` returns different samples on CUDA, and under `torch.compile` on every device ([#202464](https://github.com/pytorch/pytorch/pull/202464))
@@ -891,18 +861,15 @@ ValueError: M, N must be multiples of 16 and K must be a multiple of 128 for NO_
 
 ## XPU
 
-### Rename the XPU device property `..._tensor_float32` to `..._tf32` ([#202189](https://github.com/pytorch/pytorch/pull/202189))
+### Rename the XPU device property `has_subgroup_matrix_multiply_accumulate_tensor_float32` to `has_subgroup_matrix_multiply_accumulate_tf32` ([#202189](https://github.com/pytorch/pytorch/pull/202189))
 
-The old name queried a nonexistent OpenCL extension and was always `False`; the new one reports real tf32 DPAS support, also in `get_device_capability()`. The old name raises `AttributeError`.
+The old name queried a nonexistent OpenCL extension and was always `False`; the new name matches the spec and reports real tf32 DPAS support, also in `torch.xpu.get_device_capability()`. The old name now raises `AttributeError`; switch to the new name.
 
 ```python
->>> p = torch.xpu.get_device_properties(0)
->>> p.has_subgroup_matrix_multiply_accumulate_tensor_float32  # 2.15
-False
->>> p.has_subgroup_matrix_multiply_accumulate_tf32  # 2.16
-True
+p = torch.xpu.get_device_properties(0)
+p.has_subgroup_matrix_multiply_accumulate_tensor_float32  # 2.15: always False
+p.has_subgroup_matrix_multiply_accumulate_tf32  # 2.16
 ```
-<!-- REVIEW: Not run (needs an XPU device). -->
 
 ## JIT
 
@@ -1225,6 +1192,24 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Make `TransposeType`, `Math.h`/`zmath.h` functions and `HeaderOnlyArrayRef` printing header-only ([#204244](https://github.com/pytorch/pytorch/pull/204244), [#195038](https://github.com/pytorch/pytorch/pull/195038), [#200425](https://github.com/pytorch/pytorch/pull/200425))
 - Add `torch::stable::add` to the stable ABI ([#196762](https://github.com/pytorch/pytorch/pull/196762))
 
+## Release Engineering
+
+- Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images ([#204391](https://github.com/pytorch/pytorch/pull/204391), [#204828](https://github.com/pytorch/pytorch/pull/204828), [#205032](https://github.com/pytorch/pytorch/pull/205032))
+
+- ROCm wheels are built for ROCm 10.1 and 10.2; ROCm 7.14 and 10.0 wheels are no longer published ([#196753](https://github.com/pytorch/pytorch/pull/196753), [#200409](https://github.com/pytorch/pytorch/pull/200409), [#201967](https://github.com/pytorch/pytorch/pull/201967))
+
+  Users on ROCm 7.14 or 10.0 should upgrade ROCm or stay on PyTorch 2.15. Nightlies add a `rocm-preview` index for AMD's preview ROCm SDK (Python 3.12+); releases do not.
+
+  Version 2.15:
+  ```bash
+  pip install torch --index-url https://download.pytorch.org/whl/rocm7.14  # or rocm10.0
+  ```
+
+  Version 2.16:
+  ```bash
+  pip install torch --index-url https://download.pytorch.org/whl/rocm10.1  # or rocm10.2
+  ```
+
 ## CUDA
 
 - Add `MemPool.from_py_allocator` for Python allocator callbacks, and `torch.cuda.LocalizedAllocator` for one locality domain of a multi-domain GPU (`cuda.bindings` 13.4+) ([#199638](https://github.com/pytorch/pytorch/pull/199638), [#199127](https://github.com/pytorch/pytorch/pull/199127), [#200427](https://github.com/pytorch/pytorch/pull/200427))
@@ -1250,8 +1235,11 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## XPU
 
-- Support `scaled_dot_product_attention` training with oneDNN forward and backward kernels ([#162454](https://github.com/pytorch/pytorch/pull/162454))
-- Add oneDNN-backed `F.grouped_mm` and `F.scaled_grouped_mm` for 2D x 3D inputs on Intel XPU ([#195427](https://github.com/pytorch/pytorch/pull/195427), [#195428](https://github.com/pytorch/pytorch/pull/195428))
+- Expanded Support for Attention and Mixture-of-Experts (MoE) Workloads: Support SDPA training via oneDNN, FlashAttention forward/backward, oneDNN-backed `grouped_mm` and `scaled_grouped_mm`, FP8 blockwise scaling, and INT4 weight-only matmul with BF16/FP16 activations on Intel GPUs ([#162454](https://github.com/pytorch/pytorch/pull/162454), [#181559](https://github.com/pytorch/pytorch/pull/181559), [#195427](https://github.com/pytorch/pytorch/pull/195427))
+- Enhanced Multi-Process GPU Memory Sharing (API unstable): Share expandable memory segments and `torch.Event` across processes on Intel GPUs ([#201169](https://github.com/pytorch/pytorch/pull/201169), [#201041](https://github.com/pytorch/pytorch/pull/201041), [#193165](https://github.com/pytorch/pytorch/pull/193165))
+- Expanded XPU Profiler Coverage for Multi-GPU and Distributed Workloads: Show GPU-to-GPU copies with source and destination devices, host-side waits for GPU synchronization, and oneCCL collectives in `torch.profiler` traces on Intel GPUs ([#198861](https://github.com/pytorch/pytorch/pull/198861), [#200960](https://github.com/pytorch/pytorch/pull/200960), [#204080](https://github.com/pytorch/pytorch/pull/204080))
+- Fast Static Kernel Launcher for TorchInductor on XPU: Add a fast launch path for statically launched Triton kernels, reducing host overhead of `torch.compile` workloads on Intel GPUs ([#200916](https://github.com/pytorch/pytorch/pull/200916), [#201004](https://github.com/pytorch/pytorch/pull/201004))
+- Expanded AOT Binary Support for Intel GPUs: Add initial AOT build support for upcoming Crescent Island (CRI) and Nova Lake-S (NVL-S) platforms; full validation is pending hardware and software stack readiness ([#206469](https://github.com/pytorch/pytorch/pull/206469))
 
 # Improvements
 
@@ -1435,7 +1423,9 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## Release Engineering
 
-- Add CUDA 13.5 (`cu135`) wheels and libtorch for Linux x86_64, Linux aarch64 and Windows, and CUDA 13.5 Docker images
+- Windows CUDA wheels now load the CUDA runtime libraries from NVIDIA's PyPI packages instead of bundling them
+
+  The wheels no longer ship CUDA DLLs in `torch\lib`, which brings the Windows CUDA 13.2 wheel from about 2 GB down to about 540 MB. Like the Linux wheels, they depend on `cuda-toolkit`, `cuda-pathfinder`, `nvidia-cudnn-cu13` and `nvidia-cusparselt-cu13`, which `pip install` adds, and `import torch` loads the libraries through `cuda-pathfinder`. Installs that skip dependencies (`--no-deps`, or a copied `torch` wheel) warn `cuda-pathfinder is not installed or is unable to find DLLs; falling back to CUDA DLLs from the torch package.` or `cuda-pathfinder is unable to find <lib> lib in the current python environment or sys PATH variable`; install the dependencies too.
 
 - Upgrade cuDNN to 9.28.1 and NCCL to 2.32.3 in the CUDA wheels
 
@@ -1446,10 +1436,8 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Raise the minimum `typing-extensions` to 4.15.0
 
 - Shrink the CUDA wheels by compressing their ahead-of-time compiled CuTeDSL and Triton kernels
-  <!-- REVIEW: add the wheel size reduction if known. -->
 
-- Put the pinned dependencies in their own layer of the official Docker images, so pulling a newer image downloads less
-  <!-- REVIEW: confirm layer reuse works, incl. release images. -->
+- Install torch's pinned dependencies as their own layer in the official Docker images, so pulling a newer nightly image re-downloads only the torch, torchvision and torchaudio layer when the pins have not changed: about 0.7 GB of the 3.6 GB CUDA 13.2 runtime image, instead of nearly all of it
 
 ## CUDA
 
@@ -1517,26 +1505,14 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## XPU
 
-- Support IPC for `torch.Event(interprocess=True)` and expandable-segment memory
-
-- Support fp32 scales with bf16/fp16 inputs in int4 weight-only matmul and `float8_e8m0fnu` blockwise scales in `torch._scaled_mm`
-
 - Support `zero_()` for bit and float4 dtypes, `sspaddmm.out`, `torch.hash_tensor(out=)` and unsigned `_foreach_copy_`
-
-- Use the PyTorch device index as the DLPack `device_id`, as CUDA does
-  <!-- REVIEW: device_id changes on multi-platform hosts; bc breaking? -->
-
-- Record peer-to-peer copies in profiler traces
-
-- Raise usable memory on Linux discrete GPUs to 98% with newer drivers
-
-- Shorten `torch.xpu.utilization`, `power_draw` and `memory_usage` sampling to 100 ms
-
-- Upgrade oneDNN to v3.14, and add Nova Lake S and Crescent Island to the default AOT targets
-
-- Enable `_flash_attention_forward` and `_flash_attention_backward` on XPU, so the SDPA flash attention backend works on Intel GPUs
-
 - Support `torch.histogramdd` on XPU
+- Support bicubic interpolation in 3D (5-D input) `F.grid_sample` on XPU
+- Support the `aot_inductor.weight_use_caching_allocator` option on XPU
+- Improve XPU UT coverage across core, operator, `nn`, sparse, quantization, Inductor, functorch, export, distributed and profiler (87 PRs, including [#197120](https://github.com/pytorch/pytorch/pull/197120), [#201841](https://github.com/pytorch/pytorch/pull/201841), [#198474](https://github.com/pytorch/pytorch/pull/198474), [#193175](https://github.com/pytorch/pytorch/pull/193175), [#195700](https://github.com/pytorch/pytorch/pull/195700), [#193412](https://github.com/pytorch/pytorch/pull/193412), [#197182](https://github.com/pytorch/pytorch/pull/197182), [#196466](https://github.com/pytorch/pytorch/pull/196466))
+- Support `FakeTensorMode` on hosts without an XPU device
+- Support `torch.from_dlpack(x, device=x.device)` for XPU tensors
+- Match XPU telemetry APIs such as `torch.xpu.utilization` to the right device by UUID, including on Windows with both integrated and discrete GPUs
 
 ## Complex Frontend
 
@@ -1848,10 +1824,7 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Release Engineering
 
 - Fix `pip check` rejecting `nvidia-cusparselt-cu13` after installing the Linux aarch64 CUDA wheels
-
-- Move the CUDA 13.4 wheels to 13.4.3 and pin cuBLAS 13.4.3.11 in the CUDA 13.2 wheels, fixing wrong results in emulated and grouped GEMMs
-  <!-- REVIEW: CUDA 13.4 Linux wheels keep `nvidia-cublas>=13.7.0.27,<=13.8.1.7`; do they get the fix? -->
-
+- Fix wrong results from cuBLAS fixed-point emulated matmuls and cuBLASLt grouped GEMMs in the Linux CUDA 13.2 wheels by requiring cuBLAS 13.4.3.11, and update the CUDA 13.4 wheels to CUDA 13.4.3
 - Update MKL to 2026.2.0 in x86 wheels, fixing `torch.linalg.svd` raising `LinAlgError` on clustered singular values
 
 ## CUDA
@@ -1913,14 +1886,17 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## XPU
 
-- Fix telemetry APIs reading another device, `mem_get_info` over-reporting free memory, and a `device_count()` race
-- Fix low/high-priority stream errors, concurrent graph captures sharing RNG offsets, nested `use_mem_pool()`, and cross-device `Event.elapsed_time`
-- Fix spurious OOMs with `expandable_segments:True` on some GPUs
-- Fix `FakeTensorMode` without an XPU device, `at::from_blob` on pinned memory and `torch.from_dlpack(x, device=x.device)`
-- Fix NaNs in SDPA, FlexAttention backward with mixed dtypes under autocast, and `grouped_mm` with empty groups
-- Fix int4 weight-only matmul with non-contiguous inputs, sparse COO `mul`, fp16 `layer_norm` backward overflow, and CSR and `triangular_solve` `out=`
-- Fix Inductor's static launcher leaking kernels and hanging on kernels exceeding shared local memory
-- Fix NaNs and `DEVICE_LOST` on pre-Battlemage GPUs and `DLL load failed` in venvs on Windows
+- Fix inaccurate free memory reported by `torch.xpu.mem_get_info`
+- Fix `torch.xpu.device_count()` returning and caching a wrong count when called from multiple threads before XPU initialization
+- Fix errors when using XPU streams created with low or high priority
+- Fix concurrent XPU graph captures on different streams overwriting each other's RNG offsets
+- Fix nested `torch.xpu.use_mem_pool()` not routing allocations to the innermost pool
+- Fix NaNs in SDPA on XPU by upgrading oneDNN to v3.14.2
+- Fix FlexAttention backward on XPU under autocast with mixed Q/K/V dtypes
+- Fix `F.grouped_mm` failing on XPU with zero-size inputs, as when no tokens are routed to any expert in MoE
+- Fix int4 weight-only matmul with non-contiguous inputs
+- Fix NaNs and `DEVICE_LOST` errors after `torch.xpu.empty_cache()` on Windows with pre-Battlemage GPUs such as Arc A770M
+- Fix `import torch` failing with `DLL load failed` in Windows venvs with XPU wheels
 - Fix `cpp_extension` SYCL builds with open-source DPC++
 - Fix `torch.xpu.device_count()` ignoring `ONEAPI_DEVICE_SELECTOR` before XPU initialization, which made `init_process_group()` pick an XCCL backend that then failed to initialize
 - Fix XPU synchronization events in profiler traces showing as "404: Not found"
@@ -2066,7 +2042,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Release Engineering
 
 - Build macOS wheels with oneDNN on Accelerate instead of NNPACK: CPU convolutions are about 2.6x and LSTMs up to 2x faster on Apple silicon
-  <!-- REVIEW: #204481 also drops the Metal export and Core ML delegate from macOS wheels; confirm not BC. -->
 
 ## CUDA
 
@@ -2112,7 +2087,8 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## XPU
 
 - Speed up FFT, LayerNorm, BatchNorm, reductions, foreach ops and RNG
-- Reduce Inductor static launcher overhead (`TORCHINDUCTOR_XPU_EVENTLESS_SUBMIT=0` opts out)
+- Reduce Inductor static launcher host overhead and submit kernels without events
+- Add persistent and non-persistent BF16/FP16 Triton `mm` templates as Inductor GEMM autotuning candidates on XPU, targeting large-M prefill and small-M decode
 
 ## Complex Frontend
 
@@ -2232,11 +2208,12 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 ## XPU
 
-- Add `c10::xpu::register_host_memory`, `unregister_host_memory` and `memcpy_and_sync`
-
-- Require oneAPI DPC++/C++ 2026.1+ to build; silence IPC deprecation warnings with 2026.2
-  <!-- REVIEW: 2026.1.0 or 2026.1.1 (XPUGraph needed 2026.1.1)? -->
-
+- Add `c10::xpu::register_host_memory` and `unregister_host_memory` to pin and unpin existing host memory
+- Add `c10::xpu::memcpy_and_sync`
+- Require the oneAPI DPC++/C++ Compiler 2026.1.1 or newer to build with XPU support
+- Silence IPC deprecation warnings when building with oneAPI 2026.2
+- Upgrade oneDNN to v3.14
+- Build and test XPU with Intel oneAPI Deep Learning Essentials 2026.2 and Intel OMIX 0.5, up from 2026.1 and 0.4.1
 - Remove the unused `torch::sycl` CMake target; use `torch::xpurt`
 
 ## Accelerator
