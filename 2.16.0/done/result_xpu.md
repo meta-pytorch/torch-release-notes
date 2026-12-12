@@ -94,4 +94,15 @@ for that change instead.
 - Build and test XPU with Intel oneAPI Deep Learning Essentials 2026.2 and Intel OMIX 0.5, up from 2026.1 and 0.4.1 ([#202396](https://github.com/pytorch/pytorch/pull/202396))
 - Remove the unused `torch::sycl` CMake target; use `torch::xpurt` ([#195312](https://github.com/pytorch/pytorch/pull/195312))
 ### not user facing
+- Shorten the XPU telemetry sampling interval to 100 ms; not listed after the XPU owners' review ([#198401](https://github.com/pytorch/pytorch/pull/198401))
+- Fix the Inductor static launcher leaking every loaded XPU kernel; not listed after the XPU owners' review ([#200890](https://github.com/pytorch/pytorch/pull/200890))
+- Check the shared local memory limit in the Inductor static launcher on XPU; not listed after the XPU owners' review ([#201824](https://github.com/pytorch/pytorch/pull/201824))
+- Make `test_cuda_multigpu.py` device-generic and run it on XPU; not listed after the XPU owners' review ([#197241](https://github.com/pytorch/pytorch/pull/197241))
+- Raise the usable memory fraction on Linux discrete GPUs with newer drivers; not listed after the XPU owners' review ([#202689](https://github.com/pytorch/pytorch/pull/202689))
+- Run the C++ profiler tests on XPU; not listed after the XPU owners' review ([#201545](https://github.com/pytorch/pytorch/pull/201545))
+- Check that both events are on the same device in XPU `elapsed_time`; not listed after the XPU owners' review ([#203160](https://github.com/pytorch/pytorch/pull/203160))
+- Enable IPC only on XPU devices that support physical-memory IPC; not listed after the XPU owners' review ([#204026](https://github.com/pytorch/pytorch/pull/204026))
+- Use the PyTorch device index as the XPU DLPack `device_id`; not listed after the XPU owners' review ([#203552](https://github.com/pytorch/pytorch/pull/203552))
+- Register `triangular_solve.out` on XPU and enable its skipped tests; not listed after the XPU owners' review ([#198639](https://github.com/pytorch/pytorch/pull/198639))
+- Fix `at::from_blob` on pinned host memory on XPU; not listed after the XPU owners' review ([#206921](https://github.com/pytorch/pytorch/pull/206921))
 ### security
