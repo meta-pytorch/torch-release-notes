@@ -281,6 +281,7 @@ def write_output(per_category_commits, output_filename, version="X.x.x", highlig
     # General order in which modules are written within each section. Modules
     # not listed here are appended, sorted alphabetically, after these.
     module_order = [
+        'jit',
         'python_frontend',
         'dataloader_frontend',
         'nn_frontend',
