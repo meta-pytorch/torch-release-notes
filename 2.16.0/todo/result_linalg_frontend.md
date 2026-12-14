@@ -57,10 +57,9 @@ for that change instead.
   >>> torch.linalg.svd(torch.randn(3, 3), driver="foo")
   RuntimeError: torch.linalg.svd: unknown svd driver foo. Expected one of gesvd, gesvdj, or gesvda.
   ```
-### deprecation
-- MAGMA is no longer used on CUDA for `torch.linalg.lu_factor(..., pivot=False)` and `torch.linalg.ldl_factor(..., hermitian=True)`, completing its deprecation for CUDA linear algebra ([#195439](https://github.com/pytorch/pytorch/pull/195439), [#201844](https://github.com/pytorch/pytorch/pull/201844), [#201048](https://github.com/pytorch/pytorch/pull/201048))
+- On CUDA, `torch.linalg.lu_factor(..., pivot=False)` and `torch.linalg.ldl_factor(..., hermitian=True)` no longer use MAGMA, even with `torch.backends.cuda.preferred_linalg_library("magma")` ([#195439](https://github.com/pytorch/pytorch/pull/195439), [#201844](https://github.com/pytorch/pytorch/pull/201844), [#201048](https://github.com/pytorch/pytorch/pull/201048))
 
-  This affects only `torch.backends.cuda.preferred_linalg_library("magma")`: both ops now use faster cuSOLVER or built-in kernels, and `lu_factor` warns `MAGMA, as a linear algebra backend, is deprecated`. Use the default backend.
+  This completes the move away from MAGMA that 2.15 started with pivoted LU. It affects only code that sets `torch.backends.cuda.preferred_linalg_library("magma")`: both ops now use faster cuSOLVER or built-in kernels, and `lu_factor` warns `MAGMA, as a linear algebra backend, is deprecated`. Use the default backend.
 
   Version 2.15:
   ```python
@@ -74,6 +73,7 @@ for that change instead.
   torch.linalg.lu_factor(A, pivot=False)  # cuSOLVER
   ```
   <!-- REVIEW: not run (needs CUDA with MAGMA); on ROCm ldl_factor still uses MAGMA and its warning names linalg.eig -->
+### deprecation
 ### new features
 ### improvements
 - Add an `out=` variant of `torch._grouped_mm` so exported programs can use out variants ([#205129](https://github.com/pytorch/pytorch/pull/205129))

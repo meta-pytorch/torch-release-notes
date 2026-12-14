@@ -14,7 +14,7 @@
 
 > **AI-generated proposal.** Drafted from this release's New Features and BC-breaking entries and a pre-cut release blog draft; replace it with the release blog's highlights before publishing.
 
-- **Deprecated TorchScript frontend APIs are removed:** `torch.jit.script`, `trace`, `load`, `save`, `freeze` and related APIs, and `torch.load` of TorchScript archives, now raise errors; migrate to `torch.export` and `torch.compile` ([#203621](https://github.com/pytorch/pytorch/pull/203621))
+- **Deprecated TorchScript frontend APIs are removed:** `torch.jit.script`, `trace`, `load`, `save`, `freeze` and related APIs, and `torch.load` of TorchScript archives, now raise errors; migrate to `torch.export`, `torch.compile` or ExecuTorch, as appropriate ([#203621](https://github.com/pytorch/pytorch/pull/203621))
 - **`torch.compiler.precompile` captures whole programs:** `DynamoTracer` is the default, so a capture can span graph breaks, shape-dependent branches and multiple calls, and serving can run with no compilation at all ([#198138](https://github.com/pytorch/pytorch/pull/198138), [#198217](https://github.com/pytorch/pytorch/pull/198217), [#198953](https://github.com/pytorch/pytorch/pull/198953))
 - **C++ FakeTensor (opt-in)** speeds up the FakeTensor work behind `torch.compile` and `torch.export` by about 22x per operator and reduces compile time by up to 30%; set `torch._dynamo.config.use_cpp_fake_tensor = True` or `CPP_FAKETENSOR=1`, with no code changes ([#203092](https://github.com/pytorch/pytorch/pull/203092), [#203853](https://github.com/pytorch/pytorch/pull/203853), [#204979](https://github.com/pytorch/pytorch/pull/204979), [#205160](https://github.com/pytorch/pytorch/pull/205160))
 - **Public functional collectives** in `torch.distributed.functional_collectives`, with autograd support and per-collective NCCL configuration; `torch.distributed.nn.functional` is deprecated ([#200479](https://github.com/pytorch/pytorch/pull/200479), [#194826](https://github.com/pytorch/pytorch/pull/194826), [#200480](https://github.com/pytorch/pytorch/pull/200480))
@@ -27,6 +27,29 @@
 For more details about these highlighted features, you can look at the release blogpost. Below are the full release notes for this release. Backwards incompatible changes, deprecations and new features link up to three of their pull requests; every pull request in the release is listed by area in the [release notes worksheets](https://github.com/meta-pytorch/torch-release-notes/tree/main/2.16.0).
 
 # Backwards Incompatible Changes
+
+## JIT
+
+### Remove the deprecated `torch.jit` frontend APIs `script`, `script_method`, `interface`, `trace`, `trace_module`, `load`, `save`, `freeze`, `optimize_for_inference`, `set_fusion_strategy`, `fork` and `wait`, and TorchScript loading in `torch.load` ([#203621](https://github.com/pytorch/pytorch/pull/203621))
+
+Calling them raises `AttributeError: module 'torch.jit' has no attribute '<name>'`. `torch.load` raises the `RuntimeError` below for every TorchScript archive, including those from C++ `torch::save`; tensor and `state_dict` checkpoints still load. `ScriptModule`, `CompilationUnit`, `ignore`, `unused`, `is_scripting`, `is_tracing` and C++ `torch::jit::load` remain. Move each use to its replacement, as appropriate: `torch.compile` to speed up a model in Python, `torch.export` to capture a model and save it for deployment, and ExecuTorch for mobile and edge devices. Pass C++ tensors to Python with `torch::pickle_save`, or load old archives with PyTorch 2.15.
+
+Version 2.15:
+```python
+>>> torch.jit.save(torch.jit.script(MyModule()), "m.pt")  # FutureWarning
+>>> torch.load("m.pt", weights_only=False)
+RecursiveScriptModule(original_name=MyModule)
+```
+
+Version 2.16:
+```python
+>>> torch.jit.script(MyModule())
+AttributeError: module 'torch.jit' has no attribute 'script'
+>>> torch.load("m.pt", weights_only=False)
+RuntimeError: TorchScript archives are no longer supported by torch.load. ...
+>>> torch.export.save(torch.export.export(MyModule(), (torch.ones(2),)), "m.pt2")
+```
+<!-- REVIEW: Highlights candidate? -->
 
 ## Python Frontend
 
@@ -362,6 +385,23 @@ Version 2.16:
 >>> torch.linalg.svd(torch.randn(3, 3), driver="foo")
 RuntimeError: torch.linalg.svd: unknown svd driver foo. Expected one of gesvd, gesvdj, or gesvda.
 ```
+
+### On CUDA, `torch.linalg.lu_factor(..., pivot=False)` and `torch.linalg.ldl_factor(..., hermitian=True)` no longer use MAGMA, even with `torch.backends.cuda.preferred_linalg_library("magma")` ([#195439](https://github.com/pytorch/pytorch/pull/195439), [#201844](https://github.com/pytorch/pytorch/pull/201844), [#201048](https://github.com/pytorch/pytorch/pull/201048))
+
+This completes the move away from MAGMA that 2.15 started with pivoted LU. It affects only code that sets `torch.backends.cuda.preferred_linalg_library("magma")`: both ops now use faster cuSOLVER or built-in kernels, and `lu_factor` warns `MAGMA, as a linear algebra backend, is deprecated`. Use the default backend.
+
+Version 2.15:
+```python
+torch.backends.cuda.preferred_linalg_library("magma")
+torch.linalg.lu_factor(A, pivot=False)  # MAGMA
+```
+
+Version 2.16:
+```python
+torch.backends.cuda.preferred_linalg_library("default")
+torch.linalg.lu_factor(A, pivot=False)  # cuSOLVER
+```
+<!-- REVIEW: not run (needs CUDA with MAGMA); on ROCm ldl_factor still uses MAGMA and its warning names linalg.eig -->
 
 ## Profiler
 
@@ -871,29 +911,6 @@ p.has_subgroup_matrix_multiply_accumulate_tensor_float32  # 2.15: always False
 p.has_subgroup_matrix_multiply_accumulate_tf32  # 2.16
 ```
 
-## JIT
-
-### Remove the deprecated `torch.jit` frontend APIs `script`, `script_method`, `interface`, `trace`, `trace_module`, `load`, `save`, `freeze`, `optimize_for_inference`, `set_fusion_strategy`, `fork` and `wait`, and TorchScript loading in `torch.load` ([#203621](https://github.com/pytorch/pytorch/pull/203621))
-
-Calling them raises `AttributeError: module 'torch.jit' has no attribute '<name>'`. `torch.load` raises the `RuntimeError` below for every TorchScript archive, including those from C++ `torch::save`; tensor and `state_dict` checkpoints still load. `ScriptModule`, `CompilationUnit`, `ignore`, `unused`, `is_scripting`, `is_tracing` and C++ `torch::jit::load` remain. Migrate models to `torch.export`, pass C++ tensors to Python with `torch::pickle_save`, or load old archives with PyTorch 2.15.
-
-Version 2.15:
-```python
->>> torch.jit.save(torch.jit.script(MyModule()), "m.pt")  # FutureWarning
->>> torch.load("m.pt", weights_only=False)
-RecursiveScriptModule(original_name=MyModule)
-```
-
-Version 2.16:
-```python
->>> torch.jit.script(MyModule())
-AttributeError: module 'torch.jit' has no attribute 'script'
->>> torch.load("m.pt", weights_only=False)
-RuntimeError: TorchScript archives are no longer supported by torch.load. ...
->>> torch.export.save(torch.export.export(MyModule(), (torch.ones(2),)), "m.pt2")
-```
-<!-- REVIEW: Highlights candidate? -->
-
 ## Sparse Frontend
 
 ### Sparse compressed `out=` and in-place results with non-contiguous `values()` are now written through the view, and raise when the result has a different nnz ([#203228](https://github.com/pytorch/pytorch/pull/203228))
@@ -949,6 +966,23 @@ RuntimeError: addmm_out_sparse_compressed_cuda does not have a deterministic imp
 
 # Deprecations
 
+## JIT
+
+### Deprecate `torch.utils.model_dump`, a TorchScript inspector that can run code stored in a model, with no replacement ([#201214](https://github.com/pytorch/pytorch/pull/201214))
+
+Its functions and command line now emit `FutureWarning`.
+
+Version 2.15:
+```python
+>>> torch.utils.model_dump.get_inline_skeleton()  # no warning
+```
+
+Version 2.16:
+```python
+>>> torch.utils.model_dump.get_inline_skeleton()
+FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
+```
+
 ## Optimizer
 
 ### `Optimizer.load_state_dict` will stop casting optimizer state to the parameter dtype ([#201779](https://github.com/pytorch/pytorch/pull/201779))
@@ -1001,25 +1035,6 @@ Version 2.16:
 ```python
 rpc.init_rpc("w0", rank=0, world_size=1)  # FutureWarning
 ```
-
-## Linear Algebra Frontend
-
-### MAGMA is no longer used on CUDA for `torch.linalg.lu_factor(..., pivot=False)` and `torch.linalg.ldl_factor(..., hermitian=True)`, completing its deprecation for CUDA linear algebra ([#195439](https://github.com/pytorch/pytorch/pull/195439), [#201844](https://github.com/pytorch/pytorch/pull/201844), [#201048](https://github.com/pytorch/pytorch/pull/201048))
-
-This affects only `torch.backends.cuda.preferred_linalg_library("magma")`: both ops now use faster cuSOLVER or built-in kernels, and `lu_factor` warns `MAGMA, as a linear algebra backend, is deprecated`. Use the default backend.
-
-Version 2.15:
-```python
-torch.backends.cuda.preferred_linalg_library("magma")
-torch.linalg.lu_factor(A, pivot=False)  # MAGMA
-```
-
-Version 2.16:
-```python
-torch.backends.cuda.preferred_linalg_library("default")
-torch.linalg.lu_factor(A, pivot=False)  # cuSOLVER
-```
-<!-- REVIEW: not run (needs CUDA with MAGMA); on ROCm ldl_factor still uses MAGMA and its warning names linalg.eig -->
 
 ## Profiler
 
@@ -1099,23 +1114,6 @@ The XPU device index now equals the SYCL index within the platform. Calls warn a
 ```cpp
 auto idx = at::xpu::getGlobalIdxFromDevice(device_index);  // 2.15
 auto idx = device_index;  // 2.16
-```
-
-## JIT
-
-### Deprecate `torch.utils.model_dump`, a TorchScript inspector that can run code stored in a model, with no replacement ([#201214](https://github.com/pytorch/pytorch/pull/201214))
-
-Its functions and command line now emit `FutureWarning`.
-
-Version 2.15:
-```python
->>> torch.utils.model_dump.get_inline_skeleton()  # no warning
-```
-
-Version 2.16:
-```python
->>> torch.utils.model_dump.get_inline_skeleton()
-FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ```
 
 # New Features
@@ -1242,6 +1240,12 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Expanded AOT Binary Support for Intel GPUs: Add initial AOT build support for upcoming Crescent Island (CRI) and Nova Lake-S (NVL-S) platforms; full validation is pending hardware and software stack readiness ([#206469](https://github.com/pytorch/pytorch/pull/206469))
 
 # Improvements
+
+## JIT
+
+- Support float8, float4 and unsigned dtypes in the C++ unpickler, and pickling in the lite interpreter
+- Add C++ flag `torch_jit_release_simple_executor_graph` to free compiled executor graphs
+- Show element types in custom-op schema errors for lists and tuples
 
 ## Python Frontend
 
@@ -1518,17 +1522,15 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 - Extend the experimental, opt-in complex support in `torch.compile` (`torch._functorch.config.enable_complex_wrapper = True`) to `torch.fft` ops, `torch.linalg` ops such as `det`, `qr`, `svdvals` and `eigvals`, `index_put`, `index_copy` and `index_fill`, and more ops including `lerp`, `logsumexp`, `roll`, `tril`, `addcmul` and `vdot`. These previously failed to compile with `Multiple dispatch failed for ...; all __torch_dispatch__ handlers returned NotImplemented`
 
-## JIT
-
-- Support float8, float4 and unsigned dtypes in the C++ unpickler, and pickling in the lite interpreter
-- Add C++ flag `torch_jit_release_simple_executor_graph` to free compiled executor graphs
-- Show element types in custom-op schema errors for lists and tuples
-
 ## Sparse Frontend
 
 - Support `keepdim=True` in full-reduction norms of sparse COO tensors (`torch.linalg.vector_norm`, `torch.norm` and `Tensor.norm`), and `dtype` in `torch.linalg.vector_norm` and in `torch.norm` and `Tensor.norm` with a numeric `p`, which raised before
 
 # Bug Fixes
+
+## JIT
+
+- Fix wrong results from fused float32 `round` in NNC, negative-`dim` `narrow` in Static Runtime and C++ `Module::deepcopy(device)`
 
 ## Python Frontend
 
@@ -1910,10 +1912,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 - Honor the `blocking` argument of `torch.Event`, which was accepted but ignored; C++ `c10::EventFlag` values are now combinable bit flags, such as `EventFlag::TIMING | EventFlag::BLOCKING`
 
-## JIT
-
-- Fix wrong results from fused float32 `round` in NNC, negative-`dim` `narrow` in Static Runtime and C++ `Module::deepcopy(device)`
-
 ## Mobile
 
 - Fix TorchScript `torch.device(type, index)` raising errors or ignoring the index
@@ -1927,6 +1925,10 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Fix a crash (SIGFPE on x86) in sparse COO `mul` when a sparse dimension has size 0, or when the product of the sparse sizes is a multiple of 2^32, such as 65536 × 65536
 
 # Performance
+
+## JIT
+
+- Speed up TorchScript alias analysis and C++ (un)pickling
 
 ## Python Frontend
 
@@ -2094,10 +2096,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 
 - Speed up complex code compiled with `torch._functorch.config.enable_complex_wrapper`, such as complex rotary embeddings: Inductor now generates kernels for `view_as_complex`, `torch.complex` and `torch.polar` on real inputs instead of falling back to ATen for them (up to 2.7x faster on a RoPE benchmark)
 
-## JIT
-
-- Speed up TorchScript alias analysis and C++ (un)pickling
-
 ## Sparse Frontend
 
 - Speed up sparse CSR and CSC matrix products with dense matrices on CPU builds without MKL, such as Linux aarch64 and macOS
@@ -2119,6 +2117,10 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 - Bounds-check operator indices when loading lite interpreter models
 
 # Developers
+
+## JIT
+
+- Support building NNC against LLVM 24, keeping FMA fusion
 
 ## Distributed
 
@@ -2219,10 +2221,6 @@ FutureWarning: torch.utils.model_dump is deprecated and will be removed ...
 ## Accelerator
 
 - Let out-of-tree backends implement IPC events in `c10::Event`, configure `@modules` tests, and skip tests with `PYTORCH_TEST_EXCLUDE_HW_CLASSIFICATION`; add a guide to reusing PyTorch's tests for these backends
-
-## JIT
-
-- Support building NNC against LLVM 24, keeping FMA fusion
 
 ## Mobile
 
