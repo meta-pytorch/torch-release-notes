@@ -74,6 +74,9 @@ for that change instead.
   ```
   <!-- REVIEW: not run (needs CUDA with MAGMA); on ROCm ldl_factor still uses MAGMA and its warning names linalg.eig -->
 ### deprecation
+- The MAGMA dependency will be removed in 2.17
+
+  PyTorch 2.16 is the last release whose CUDA builds include MAGMA. No CUDA linear algebra op uses it anymore (see the MAGMA entry under Backwards Incompatible Changes), so in the next release (2.17) PyTorch will drop the dependency: CUDA builds and wheels will no longer include MAGMA, `torch.cuda.has_magma` will be `False`, and building from source will no longer need it. On CUDA, `torch.backends.cuda.preferred_linalg_library("magma")` no longer selects MAGMA in 2.16; use the default backend.
 ### new features
 ### improvements
 - Add an `out=` variant of `torch._grouped_mm` so exported programs can use out variants ([#205129](https://github.com/pytorch/pytorch/pull/205129))
