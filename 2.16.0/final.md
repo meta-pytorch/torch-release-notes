@@ -1038,9 +1038,9 @@ rpc.init_rpc("w0", rank=0, world_size=1)  # FutureWarning
 
 ## Linear Algebra Frontend
 
-### The MAGMA dependency will be removed in 2.17
+### The MAGMA dependency will be removed from CUDA builds in 2.17
 
-PyTorch 2.16 is the last release whose CUDA builds include MAGMA. No CUDA linear algebra op uses it anymore (see the MAGMA entry under Backwards Incompatible Changes), so in the next release (2.17) PyTorch will drop the dependency: CUDA builds and wheels will no longer include MAGMA, `torch.cuda.has_magma` will be `False`, and building from source will no longer need it. On CUDA, `torch.backends.cuda.preferred_linalg_library("magma")` no longer selects MAGMA in 2.16; use the default backend.
+PyTorch 2.16 is the last release whose CUDA builds include MAGMA. No CUDA linear algebra op uses it anymore (see the MAGMA entry under Backwards Incompatible Changes), so in the next release (2.17) CUDA builds and wheels will no longer include MAGMA, `torch.cuda.has_magma` will be `False` on them, and the build instructions will no longer ask CUDA source builders to install it. On CUDA, `torch.backends.cuda.preferred_linalg_library("magma")` no longer selects MAGMA in 2.16; use the default backend. ROCm is unaffected: ROCm wheels already ship without MAGMA, and ROCm source builds with MAGMA installed keep using it.
 
 ## Profiler
 
